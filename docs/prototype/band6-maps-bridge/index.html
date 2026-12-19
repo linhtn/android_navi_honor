@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Band6 Maps Sync — Đồng bộ thông báo Google Maps → HONOR Band 6</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322C55E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='20' height='20' rx='6' fill='%230F172A'/%3E%3Cpolygon points='6 12 18 6 12 18 10 14 6 12'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top Studio Control Bar -->
+    <header class="studio-bar" aria-label="Thanh điều khiển Prototype">
+      <div class="studio-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Band6 Maps Sync</span>
+          <span class="brand-sub">Đồng bộ thông báo Google Maps → <span class="nowrap">HONOR Band 6</span> (0đ · Công khai)</span>
+        </div>
+      </div>
+
+      <div class="studio-controls">
+        <div class="role-switcher" role="group" aria-label="Chuyển vai trò kiểm thử">
+          <span class="control-label">Vai trò:</span>
+          <div class="role-pills" id="rolePills">
+            <button type="button" class="role-btn" data-role="NEW_USER">Người dùng mới</button>
+            <button type="button" class="role-btn" data-role="DRIVER">Người lái xe</button>
+            <button type="button" class="role-btn" data-role="DEVELOPER">Kỹ thuật / Dev</button>
+          </div>
+        </div>
+
+        <div class="env-toggles" aria-label="Mô phỏng môi trường">
+          <button type="button" class="env-chip" id="toggleBt" aria-pressed="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+            </svg>
+            <span>BT Band 6</span>
+          </button>
+
+          <button type="button" class="env-chip" id="toggleLiveUpdates" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Lỗi Live Updates</span>
+          </button>
+
+          <button type="button" class="env-chip" id="toggleCnFirmware" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+              <line x1="9" y1="9" x2="15" y2="9"></line>
+              <line x1="12" y1="9" x2="12" y2="15"></line>
+            </svg>
+            <span>Firmware nội địa</span>
+          </button>
+
+          <button type="button" class="btn-reset" id="btnResetDemo" title="Khôi phục toàn bộ dữ liệu mẫu về mặc định">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span>Khôi phục dữ liệu mẫu</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="workspace-grid">
+      <!-- Left Column: App Frame + Map Simulator -->
+      <section class="app-frame" aria-label="Ứng dụng Android Band6 Maps Sync">
+        <div class="app-header">
+          <div class="app-header-main">
+            <div class="status-badge" id="bridgeStatusBadge" data-state="READY">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="bridgeStatusText">Sẵn sàng</span>
+            </div>
+            <span class="role-indicator" id="activeRoleBadge">Vai trò: Người lái xe (Tiêu chuẩn)</span>
+          </div>
+          <div class="companion-tag" id="companionAppTag">Đồng bộ cục bộ · Huawei Health</div>
+        </div>
+
+        <!-- Global Alert Banner -->
+        <div class="alert-banner hidden" id="globalAlertBanner" role="alert" aria-live="polite">
+          <div class="alert-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+          </div>
+          <div class="alert-body" id="globalAlertBody"></div>
+          <button type="button" class="alert-action hidden" id="globalAlertAction"></button>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="app-tabs" role="tablist" aria-label="Điều hướng ứng dụng">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="map" id="tabBtn-map">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+              <line x1="8" y1="2" x2="8" y2="18"></line>
+              <line x1="16" y1="6" x2="16" y2="22"></line>
+            </svg>
+            <span>Đồng bộ &amp; Bản đồ</span>
+          </button>
+
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="places" id="tabBtn-places">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>Nhật ký &amp; Điểm mẫu</span>
+          </button>
+
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="settings" id="tabBtn-settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>Cài đặt</span>
+          </button>
+
+          <button type="button" class="tab-btn dev-only hidden" role="tab" aria-selected="false" data-tab="dev" id="tabBtn-dev">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            <span>Debug &amp; Parser</span>
+          </button>
+        </nav>
+
+        <!-- Tab Panels -->
+        <div class="tab-content">
+          <!-- TAB 1: SYNC + INTERACTIVE GOOGLE MAPS SIMULATOR -->
+          <div class="tab-panel active" id="panel-map" role="tabpanel" aria-labelledby="tabBtn-map">
+            <!-- Sync Master Control + Destination Picker -->
+            <div class="card map-controls-card">
+              <div class="sync-hero-row">
+                <div class="sync-hero-copy">
+                  <h1>Đồng bộ thông báo Google Maps</h1>
+                  <p>App thật chỉ lắng nghe thông báo từ Google Maps (0đ API, không cần tự dựng bản đồ). Khung bản đồ bên dưới dùng để <strong>kéo/rê giả lập Google Maps</strong> phát thông báo sang Band 6.</p>
+                </div>
+                <div class="nav-cta-group">
+                  <button type="button" class="btn btn-primary" id="btnStartSync">Bật đồng bộ</button>
+                  <button type="button" class="btn btn-secondary hidden" id="btnPauseSync">Tạm dừng</button>
+                  <button type="button" class="btn btn-danger-outline hidden" id="btnStopSync">Dừng</button>
+                  <button type="button" class="btn btn-warning hidden" id="btnRerouteNow">Tính lại tuyến</button>
+                </div>
+              </div>
+
+              <div class="inline-error hidden" id="navControlError" role="alert"></div>
+
+              <div class="dest-row">
+                <div class="field grow">
+                  <label for="destinationSelect">Điểm đến mô phỏng Google Maps</label>
+                  <select id="destinationSelect"></select>
+                </div>
+                <div class="field vehicle-field">
+                  <span class="field-label" id="vehicleGroupLabel">Phương tiện mô phỏng</span>
+                  <div class="vehicle-pills" role="group" aria-labelledby="vehicleGroupLabel" id="vehiclePills">
+                    <button type="button" class="veh-btn active" data-veh="MOTORBIKE">Xe máy</button>
+                    <button type="button" class="veh-btn" data-veh="CAR">Ô tô</button>
+                    <button type="button" class="veh-btn" data-veh="BICYCLE">Xe đạp</button>
+                    <button type="button" class="veh-btn" data-veh="WALK">Đi bộ</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="route-bar">
+                <div class="route-options" role="group" aria-label="Chọn tuyến mô phỏng">
+                  <button type="button" class="route-opt-btn active" data-route="PRIMARY" id="btnRoutePrimary">
+                    <span class="ro-dot primary" aria-hidden="true"></span>
+                    <span class="ro-text">
+                      <strong>Tuyến chính</strong>
+                      <small class="mono" id="routePrimaryMeta">2.4 km · 8p</small>
+                    </span>
+                  </button>
+                  <button type="button" class="route-opt-btn" data-route="ALT" id="btnRouteAlt">
+                    <span class="ro-dot alt" aria-hidden="true"></span>
+                    <span class="ro-text">
+                      <strong>Tuyến thay thế</strong>
+                      <small class="mono" id="routeAltMeta">2.9 km · 10p</small>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Draggable Vector Map (Google Maps Simulator) -->
+            <div class="card map-card">
+              <div class="map-head">
+                <div class="map-hint">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 16v-4"></path>
+                    <path d="M12 8h.01"></path>
+                  </svg>
+                  <span><strong>Mô phỏng Google Maps trên điện thoại:</strong> Kéo/rê chấm xe xanh dọc tuyến (hoặc rê lệch ra ngoài tuyến). Mỗi bước sẽ phát <code>RawMapNotification</code> thật qua Parser để bắn lên Band 6.</span>
+                </div>
+                <span class="mono map-coords" id="mapCoordsBadge">10.7731, 106.6980</span>
+              </div>
+
+              <div class="map-viewport">
+                <svg id="cityMapSvg" viewBox="0 0 640 380" role="img" aria-label="Bản đồ mô phỏng Google Maps có thể kéo rê xe và chọn điểm đến">
+                  <defs>
+                    <pattern id="gridPattern" width="32" height="32" patternUnits="userSpaceOnUse">
+                      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(148,163,184,0.06)" stroke-width="1" />
+                    </pattern>
+                  </defs>
+
+                  <rect width="640" height="380" fill="#0B1324" />
+                  <rect width="640" height="380" fill="url(#gridPattern)" />
+
+                  <path d="M 540 -10 C 510 110, 610 210, 560 390 L 650 390 L 650 -10 Z" fill="#0E2A47" opacity="0.9" />
+                  <rect x="44" y="42" width="110" height="72" rx="12" fill="#0F2E22" stroke="#1F513B" stroke-width="1" />
+                  <rect x="324" y="258" width="142" height="66" rx="12" fill="#0F2E22" stroke="#1F513B" stroke-width="1" />
+
+                  <g fill="#152038" opacity="0.9">
+                    <rect x="180" y="34" width="110" height="58" rx="6" />
+                    <rect x="330" y="34" width="135" height="58" rx="6" />
+                    <rect x="44" y="140" width="110" height="68" rx="6" />
+                    <rect x="190" y="140" width="96" height="68" rx="6" />
+                    <rect x="330" y="140" width="135" height="68" rx="6" />
+                    <rect x="44" y="242" width="110" height="76" rx="6" />
+                  </g>
+
+                  <g stroke="#28354F" stroke-linecap="round" fill="none">
+                    <line x1="0" y1="118" x2="540" y2="118" stroke-width="14" />
+                    <line x1="0" y1="226" x2="565" y2="226" stroke-width="16" />
+                    <line x1="0" y1="342" x2="560" y2="342" stroke-width="12" />
+                    <line x1="170" y1="0" x2="170" y2="380" stroke-width="14" />
+                    <line x1="308" y1="0" x2="308" y2="380" stroke-width="14" />
+                    <line x1="484" y1="0" x2="484" y2="380" stroke-width="16" />
+                  </g>
+
+                  <g stroke="#475569" stroke-width="1" stroke-dasharray="6 8" opacity="0.65" fill="none">
+                    <line x1="0" y1="118" x2="540" y2="118" />
+                    <line x1="0" y1="226" x2="565" y2="226" />
+                    <line x1="0" y1="342" x2="560" y2="342" />
+                    <line x1="170" y1="0" x2="170" y2="380" />
+                    <line x1="308" y1="0" x2="308" y2="380" />
+                    <line x1="484" y1="0" x2="484" y2="380" />
+                  </g>
+
+                  <circle cx="308" cy="118" r="22" fill="#0B1324" stroke="#28354F" stroke-width="12" />
+                  <circle cx="308" cy="118" r="11" fill="#0F2E22" stroke="#1F513B" stroke-width="1" />
+
+                  <g id="mapRoutesLayer"></g>
+                  <line id="mapRerouteLine" class="hidden" stroke="#F59E0B" stroke-width="4" stroke-dasharray="7 5" />
+
+                  <!-- Labels rendered ABOVE roads/blocks with dark halo for 100% legibility -->
+                  <g class="map-labels" fill="#CBD5E1" font-size="10" font-family="Fira Sans, sans-serif" font-weight="600">
+                    <text x="99" y="82" text-anchor="middle" fill="#6EE7B7">CV Lê Văn Tám</text>
+                    <text x="395" y="294" text-anchor="middle" fill="#6EE7B7">CV 23 Tháng 9</text>
+                    <text x="20" y="106">Đ. Lê Duẩn</text>
+                    <text x="20" y="214">Đ. Nguyễn Trãi</text>
+                    <text x="192" y="362">Đ. Trần Hưng Đạo</text>
+                    <text x="150" y="294" transform="rotate(-90 150 294)">Đ. Cách Mạng T8</text>
+                    <text x="504" y="188" transform="rotate(-90 504 188)">Đ. Nguyễn Huệ</text>
+                    <text x="590" y="200" text-anchor="middle" fill="#7DD3FC" font-size="9.5">Sông Sài Gòn</text>
+                  </g>
+
+                  <g id="mapPinsLayer"></g>
+
+                  <g id="mapStartMarker" transform="translate(92, 342)">
+                    <circle r="9" fill="#0F172A" stroke="#38BDF8" stroke-width="3" />
+                    <circle r="3" fill="#38BDF8" />
+                    <text x="0" y="-14" text-anchor="middle" fill="#BAE6FD" font-size="10" font-weight="700" font-family="Fira Sans, sans-serif">Xuất phát</text>
+                  </g>
+
+                  <g id="vehicleMarker" class="vehicle-marker" transform="translate(92, 342)" tabindex="0" role="slider" aria-label="Biểu tượng xe kéo rê trên bản đồ mô phỏng Google Maps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <circle class="veh-halo" r="20" fill="rgba(34, 197, 94, 0.2)" />
+                    <circle class="veh-core" r="11" fill="#22C55E" stroke="#F8FAFC" stroke-width="2.5" />
+                    <polygon points="0,-6 4.5,4 0,2 -4.5,4" fill="#052E16" />
+                  </g>
+                </svg>
+
+                <!-- Floating Simulated Google Maps Notification HUD -->
+                <div class="map-hud" id="mapLiveHud">
+                  <div class="hud-icon" id="hudManeuverIcon" aria-hidden="true"></div>
+                  <div class="hud-copy">
+                    <div class="hud-title" id="hudTitle">Google Maps sẵn sàng mô phỏng</div>
+                    <div class="hud-sub mono" id="hudSub">Còn lại: 0.0 km · ETA 0p</div>
+                  </div>
+                  <div class="hud-dist mono" id="hudDist">—</div>
+                </div>
+              </div>
+
+              <!-- Scrub Slider & Simulation Quick Actions -->
+              <div class="map-scrubber-bar">
+                <div class="scrub-wrap">
+                  <label for="routeProgressSlider" class="scrub-label mono">Tiến độ: <strong id="scrubPercentText">0%</strong></label>
+                  <input type="range" id="routeProgressSlider" min="0" max="100" value="0" step="1" aria-label="Kéo tiến độ xe dọc tuyến mô phỏng" />
+                </div>
+                <div class="map-quick-btns">
+                  <button type="button" class="btn btn-sm btn-accent" id="btnAutoDrive">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    <span id="autoDriveLabel">Auto-Drive</span>
+                  </button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnSimOffRoute">Mô phỏng lệch đường</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnSimSpamNoise">Thử nhiễu +15m</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- KPI Strip -->
+            <div class="kpi-grid" aria-label="Thống kê đồng bộ">
+              <div class="kpi-card">
+                <span class="kpi-label">Đã bắn Band 6</span>
+                <span class="kpi-value mono text-green" id="kpiPushed">0</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Đã lọc spam</span>
+                <span class="kpi-value mono text-amber" id="kpiFiltered">0</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Bộ đệm Band 6</span>
+                <span class="kpi-value mono text-info" id="kpiBuffer">0/10</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Độ lệch tuyến</span>
+                <span class="kpi-value mono" id="kpiOffRoute">0m</span>
+              </div>
+            </div>
+
+            <!-- Permissions Checklist -->
+            <div class="card">
+              <div class="card-head">
+                <h2>Checklist quyền Android (Đồng bộ thông báo)</h2>
+                <span class="muted-note" id="permSummaryText">4/4 đã cấp</span>
+              </div>
+              <div class="perm-list" id="permChecklist"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: LOGS & SAMPLE PLACES CRUD -->
+          <div class="tab-panel" id="panel-places" role="tabpanel" aria-labelledby="tabBtn-places">
+            <div class="card active-step-card">
+              <div class="card-head">
+                <h2>Thông báo đang đồng bộ</h2>
+                <span class="source-pill mono" id="logsSourcePill">IDLE</span>
+              </div>
+              <div class="active-step-body">
+                <div class="maneuver-box" id="logsManeuverIcon" aria-hidden="true"></div>
+                <div class="active-step-info">
+                  <div class="active-step-title" id="logsStepTitle">Chưa có phiên dẫn đường</div>
+                  <div class="active-step-sub" id="logsStepSub">ETA: —</div>
+                </div>
+                <div class="active-step-dist mono" id="logsStepDist">—</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Điểm đến mô phỏng (CRUD)</h2>
+                <button type="button" class="btn btn-sm btn-primary" id="btnNewPlace">+ Thêm điểm mẫu</button>
+              </div>
+
+              <form class="preset-form hidden" id="placeForm" novalidate>
+                <div class="form-head">
+                  <h3 id="placeFormTitle">Thêm điểm mẫu mới</h3>
+                  <button type="button" class="btn-icon" id="btnCancelPlace" aria-label="Đóng biểu mẫu điểm mẫu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
+                </div>
+                <input type="hidden" id="placeIdInput" />
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="placeNameInput">Tên điểm đến <span class="req">*</span></label>
+                    <input type="text" id="placeNameInput" placeholder="VD: VP Quận 1" />
+                    <span class="field-error" id="placeNameError"></span>
+                  </div>
+                  <div class="field">
+                    <label for="placeZoneInput">Vị trí bản đồ</label>
+                    <select id="placeZoneInput">
+                      <option value="484,54">Gần Đ. Nguyễn Huệ (Bắc)</option>
+                      <option value="308,118">Vòng xuyến Dân Chủ</option>
+                      <option value="170,118">Gần Đ. Lê Duẩn (Tây)</option>
+                      <option value="484,226">Ngã tư Nguyễn Trãi - Nguyễn Huệ</option>
+                      <option value="390,54">Khu vực Đông Bắc</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="placeAddressInput">Địa chỉ <span class="req">*</span></label>
+                  <input type="text" id="placeAddressInput" placeholder="VD: 123 Đ. Nguyễn Huệ, Q.1" />
+                  <span class="field-error" id="placeAddressError"></span>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Lưu điểm mẫu</button>
+                  <button type="button" class="btn btn-secondary" id="btnCancelPlace2">Hủy</button>
+                </div>
+              </form>
+
+              <div class="preset-list" id="placeList"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Nhật ký đồng bộ thông báo</h2>
+                <span class="muted-note mono" id="logsCountLabel">0 bản ghi</span>
+              </div>
+              <div class="filter-bar">
+                <div class="search-wrap">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="search" id="logSearchInput" placeholder="Tìm theo tên đường, lý do..." aria-label="Tìm kiếm nhật ký" />
+                </div>
+                <div class="filter-pills" role="group" aria-label="Lọc trạng thái nhật ký">
+                  <button type="button" class="filter-btn active" data-filter="ALL">Tất cả</button>
+                  <button type="button" class="filter-btn" data-filter="PUSHED">Đã đẩy</button>
+                  <button type="button" class="filter-btn" data-filter="FILTERED">Đã lọc spam</button>
+                  <button type="button" class="filter-btn" data-filter="BLOCKED">Bị chặn/Lỗi</button>
+                </div>
+              </div>
+              <div class="log-list" id="logList"></div>
+            </div>
+          </div>
+
+          <!-- TAB 3: SETTINGS & BAND 6 TEST -->
+          <div class="tab-panel" id="panel-settings" role="tabpanel" aria-labelledby="tabBtn-settings">
+            <div class="card">
+              <div class="card-head">
+                <h2>Mốc khoảng cách cảnh báo (m)</h2>
+                <span class="muted-note">Tự lọc tin nhiễu giữa các mốc</span>
+              </div>
+              <div class="threshold-chips" id="thresholdChips"></div>
+              <form class="inline-form" id="addThresholdForm" novalidate>
+                <div class="field grow">
+                  <label for="newThresholdInput" class="sr-only">Thêm mốc khoảng cách mới</label>
+                  <input type="number" id="newThresholdInput" placeholder="Thêm mốc (10 - 2000m), VD: 300" min="10" max="2000" />
+                </div>
+                <button type="submit" class="btn btn-secondary">Thêm mốc</button>
+              </form>
+              <div class="field-error" id="thresholdError"></div>
+            </div>
+
+            <div class="card">
+              <h2>Định dạng hiển thị trên HONOR Band 6</h2>
+
+              <div class="field">
+                <span class="field-label" id="arrowStyleLabel">Chế độ hiển thị trên đồng hồ</span>
+                <div class="radio-cards" id="arrowStyleGroup" role="radiogroup" aria-labelledby="arrowStyleLabel">
+                  <button type="button" class="radio-card" data-arrow="BAND6_CLEAN" role="radio" aria-checked="true">
+                    <span class="rc-preview mono">150 m →</span>
+                    <span class="rc-title">AMOLED Tối giản</span>
+                    <span class="rc-sub">Dễ liếc · Sắc nét</span>
+                  </button>
+                  <button type="button" class="radio-card" data-arrow="CONCEPT_MINIMAP" role="radio" aria-checked="false">
+                    <span class="rc-preview mono">Mini-Map</span>
+                    <span class="rc-title">Concept Bản đồ Mini</span>
+                    <span class="rc-sub">Cần Wear OS / Zepp OS</span>
+                  </button>
+                  <button type="button" class="radio-card" data-arrow="BAND6_TEXT_RAW" role="radio" aria-checked="false">
+                    <span class="rc-preview mono">Text thuần</span>
+                    <span class="rc-title">Thực tế Band 6 (Chữ)</span>
+                    <span class="rc-sub">Đúng qua Health app</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <label class="toggle-title" for="stripDiacriticsToggle">Tự động bỏ dấu tiếng Việt</label>
+                  <div class="toggle-sub">Khuyến nghị bật nếu HONOR Band 6 bản nội địa bị lỗi ô vuông <code>□</code></div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="stripDiacriticsToggle" aria-label="Tự động bỏ dấu tiếng Việt" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <label class="toggle-title" for="autoDismissToggle">Tự xóa tin cầu nối trên điện thoại</label>
+                  <div class="toggle-sub">Xóa trên thanh trạng thái sau 2.5s để gọn máy (Band 6 vẫn giữ)</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="autoDismissToggle" aria-label="Tự xóa tin cầu nối trên điện thoại" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="preview-box">
+                <span class="preview-label">Xem trước nội dung đẩy sang đồng hồ:</span>
+                <div class="preview-screen">
+                  <div id="settingsPreviewTitle">150 m · Rẽ phải</div>
+                  <div id="settingsPreviewBody">Đ. Nguyễn Trãi · 8p</div>
+                </div>
+              </div>
+
+              <div class="form-grid settings-grid">
+                <div class="field">
+                  <label for="cooldownInput">Chống spam tối thiểu (1–30 giây)</label>
+                  <div class="inline-form">
+                    <input type="number" id="cooldownInput" min="1" max="30" value="3" />
+                    <button type="button" class="btn btn-secondary" id="btnSaveCooldown">Lưu</button>
+                  </div>
+                  <span class="field-error" id="cooldownError"></span>
+                </div>
+
+                <div class="field">
+                  <label for="companionSelect">Ứng dụng trung gian</label>
+                  <select id="companionSelect">
+                    <option value="HUAWEI_HEALTH">Huawei Health</option>
+                    <option value="HONOR_HEALTH">Honor Health</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="settings-footer">
+                <button type="button" class="btn btn-primary" id="btnSendFontTest">Gửi tin kiểm tra font lên Band 6</button>
+                <span class="muted-note">Qua kênh Health, Band 6 chỉ rung 1 kiểu mặc định.</span>
+              </div>
+              <div class="inline-error hidden" id="fontTestError" role="alert"></div>
+            </div>
+
+            <div class="card note-card">
+              <h2>Hướng dẫn <span id="guideCompanionName">Huawei Health</span> &amp; Phát hành công khai (0đ)</h2>
+              <ol class="guide-list">
+                <li><strong>0đ API &amp; không cần server:</strong> Chỉ đọc thông báo từ app Google Maps có sẵn trên máy người dùng.</li>
+                <li><strong>Trong app Health:</strong> Thiết bị → HONOR Band 6 → Thông báo → <strong>BẬT Band6 Maps Sync</strong>, <strong>TẮT Google Maps</strong> gốc.</li>
+                <li><strong>Android 15/16:</strong> Tắt <em>Live Updates</em> trong <em>Cài đặt → Ứng dụng → Maps → Thông báo</em> nếu listener không đọc được chữ.</li>
+                <li><strong>Google Play Policy:</strong> Kèm màn hình giải thích quyền (Prominent Disclosure) và Chính sách quyền riêng tư (xử lý 100% cục bộ trên máy).</li>
+              </ol>
+            </div>
+          </div>
+
+          <!-- TAB 4: DEBUG & PARSER (DEVELOPER ONLY) -->
+          <div class="tab-panel" id="panel-dev" role="tabpanel" aria-labelledby="tabBtn-dev">
+            <div class="card dev-card">
+              <div class="card-head">
+                <h2>Debug Raw Google Maps Notification &amp; Parser</h2>
+                <span class="dev-badge">DEV ONLY</span>
+              </div>
+              <p class="card-desc">Gói thông báo thô gần nhất do bản đồ mô phỏng phát ra sẽ tự điền tại đây. Bạn có thể sửa tay để test <code>GoogleMapsParser</code> → <code>NavigationThrottleEngine</code> → <code>Band6Formatter</code>.</p>
+
+              <form id="debugForm" novalidate>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="rawTitleInput">EXTRA_TITLE</label>
+                    <input type="text" id="rawTitleInput" value="150 m" placeholder="VD: 150 m" />
+                  </div>
+                  <div class="field">
+                    <label for="rawSubTextInput">EXTRA_SUB_TEXT</label>
+                    <input type="text" id="rawSubTextInput" value="8 phút · 2,4 km" placeholder="VD: 8 phút · 2,4 km" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="rawTextInput">EXTRA_TEXT</label>
+                  <input type="text" id="rawTextInput" value="Rẽ phải vào Đ. Nguyễn Trãi" placeholder="VD: Rẽ phải vào Đ. Nguyễn Trãi" />
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="rawIconSelect">largeIcon mẫu (Fallback tầng 2)</label>
+                    <select id="rawIconSelect">
+                      <option value="NONE">Không có (NONE)</option>
+                      <option value="TURN_RIGHT">Icon: Rẽ phải (TURN_RIGHT)</option>
+                      <option value="TURN_LEFT">Icon: Rẽ trái (TURN_LEFT)</option>
+                      <option value="ROUNDABOUT">Icon: Vòng xuyến (ROUNDABOUT)</option>
+                      <option value="U_TURN">Icon: Quay đầu (U_TURN)</option>
+                      <option value="STRAIGHT">Icon: Đi thẳng (STRAIGHT)</option>
+                      <option value="ARRIVE">Icon: Đích đến (ARRIVE)</option>
+                    </select>
+                  </div>
+                  <div class="field checkbox-field">
+                    <label class="checkbox-label" for="rawOngoingInput">
+                      <input type="checkbox" id="rawOngoingInput" checked />
+                      <span>FLAG_ONGOING_EVENT (Google Maps gốc)</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="inline-error hidden" id="debugFormError" role="alert"></div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Phân tích &amp; Bắn thử</button>
+                  <button type="button" class="btn btn-secondary" id="btnDevSpamTest">Thử chuỗi spam (200m → 185m)</button>
+                  <button type="button" class="btn btn-secondary" id="btnDevOverflow">Bơm 11 tin (Test tràn 10/10)</button>
+                  <button type="button" class="btn btn-secondary" id="btnDebugClear">Xóa trắng form</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>JSON Parser &amp; Throttle Decision</h2>
+                <span class="decision-pill" id="devDecisionPill">CHƯA CHẠY</span>
+              </div>
+              <pre class="json-viewer mono" id="devJsonOutput">{
+  "status": "Chưa có dữ liệu phân tích. Hãy bật đồng bộ, rê xe trên bản đồ hoặc bấm 'Phân tích & Bắn thử'."
+}</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: HONOR Band 6 Hardware Simulator -->
+      <aside class="watch-stage" aria-label="Mô phỏng phần cứng HONOR Band 6">
+        <div class="watch-stage-head">
+          <h2>Mô phỏng <span class="nowrap">HONOR Band 6</span></h2>
+          <span class="mono spec-pill">194 × 368 px</span>
+        </div>
+
+        <div class="band-rig">
+          <div class="band-strap top" aria-hidden="true"></div>
+
+          <div class="band-chassis" id="bandChassis">
+            <button type="button" class="band-side-btn" id="bandSideButton" title="Bấm nút vật lý để chuyển: Mặt đồng hồ / Tin mới nhất / Hộp thư (10 tin)" aria-label="Nút vật lý HONOR Band 6">
+              <span class="btn-red-accent" aria-hidden="true"></span>
+            </button>
+
+            <div class="band-screen" id="bandScreen" data-mode="popup" data-lit="true">
+              <div class="screen-view hidden" id="watchViewFace">
+                <div class="wf-status">
+                  <span id="wfBtIcon">BT OK</span>
+                  <span class="mono">86%</span>
+                </div>
+                <div class="wf-time mono" id="wfTime">20:20</div>
+                <div class="wf-date">T7 · 19/12</div>
+                <div class="wf-meta mono">
+                  <span>4,218 bước</span>
+                  <span>74 bpm</span>
+                </div>
+                <div class="wf-hint">Bấm nút cạnh → Xem tin</div>
+              </div>
+
+              <div class="screen-view" id="watchViewPopup">
+                <div class="notif-top">
+                  <span class="notif-app">
+                    <span class="notif-dot" aria-hidden="true"></span>
+                    <span id="popupAppName">Maps Sync</span>
+                  </span>
+                  <span class="notif-time mono" id="popupTime">--:--</span>
+                </div>
+
+                <!-- Mode 1: Crisp AMOLED Minimal Card (Default) -->
+                <div class="watch-clean-card" id="watchCleanView" data-urgency="normal">
+                  <div class="wc-icon-ring" id="wcIconRing" aria-hidden="true"></div>
+                  <div class="wc-primary" id="wcPrimaryText">Sẵn sàng</div>
+                  <div class="wc-urgency-pill hidden" id="wcUrgencyPill">RẼ NGAY</div>
+                  <div class="wc-action" id="wcActionText">Chờ tín hiệu</div>
+                  <div class="wc-street" id="wcStreetText">Bật đồng bộ &amp; rê xe trên bản đồ</div>
+                  <div class="wc-progress-track" aria-hidden="true">
+                    <div class="wc-progress-fill" id="wcProgressFill" style="width: 0%"></div>
+                  </div>
+                  <div class="wc-eta mono" id="wcEtaText">—</div>
+                </div>
+
+                <!-- Mode 2: Concept Mini-Map (Wear OS / Zepp OS) -->
+                <div class="watch-minimap-wrap hidden" id="watchMinimapView">
+                  <div class="wm-hud-top">
+                    <div class="wm-hud-icon" id="wmMiniIcon" aria-hidden="true"></div>
+                    <div class="wm-hud-copy">
+                      <div class="wm-hud-dist mono" id="wmMiniDist">Sẵn sàng</div>
+                      <div class="wm-hud-action" id="wmMiniAction">Chờ dẫn đường</div>
+                    </div>
+                  </div>
+                  <div class="wm-canvas">
+                    <svg id="watchMiniMapSvg" viewBox="0 0 180 180" aria-label="Bản đồ mini concept trên đồng hồ">
+                      <rect width="180" height="180" fill="#060D1A" />
+                      <g id="miniMapWorld">
+                        <g stroke="#1E293B" stroke-width="10" stroke-linecap="round" fill="none">
+                          <line x1="0" y1="118" x2="540" y2="118" />
+                          <line x1="0" y1="226" x2="565" y2="226" />
+                          <line x1="0" y1="342" x2="560" y2="342" />
+                          <line x1="170" y1="0" x2="170" y2="380" />
+                          <line x1="308" y1="0" x2="308" y2="380" />
+                          <line x1="484" y1="0" x2="484" y2="380" />
+                        </g>
+                        <circle cx="308" cy="118" r="22" fill="#060D1A" stroke="#1E293B" stroke-width="9" />
+                        <polyline id="miniMapRoute" fill="none" stroke="#22C55E" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" />
+                        <line id="miniMapReroute" class="hidden" stroke="#F59E0B" stroke-width="4" stroke-dasharray="6 4" />
+                        <circle id="miniMapDest" r="7" fill="#EF4444" stroke="#FEE2E2" stroke-width="2" />
+                        <g id="miniMapVehicle">
+                          <circle r="13" fill="rgba(56,189,248,0.28)" />
+                          <circle r="7" fill="#38BDF8" stroke="#F8FAFC" stroke-width="2" />
+                          <polygon points="0,-4 3,3 0,1.5 -3,3" fill="#082F49" />
+                        </g>
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="wm-street-bar" id="wmMiniStreet">Chờ điểm đến</div>
+                </div>
+
+                <!-- Mode 3: Raw Plain Text (actual Huawei/Honor Health Band 6 render) -->
+                <div class="watch-raw-card hidden" id="watchRawView">
+                  <div class="raw-badge">Text gửi qua Health</div>
+                  <div class="raw-title" id="popupTitle">Sẵn sàng</div>
+                  <div class="raw-divider"></div>
+                  <div class="raw-body" id="popupBody">Chưa có thông báo mới.</div>
+                </div>
+
+                <div class="notif-footer">
+                  <span class="mono" id="popupFooterLeft">Band 6 · Text</span>
+                  <span class="mono" id="popupCharCount">0 kt</span>
+                </div>
+              </div>
+
+              <div class="screen-view hidden" id="watchViewInbox">
+                <div class="inbox-head">
+                  <span>Hộp thư</span>
+                  <span class="mono" id="inboxCountBadge">0/10</span>
+                </div>
+                <div class="inbox-list" id="inboxList"></div>
+                <button type="button" class="inbox-clear-btn" id="btnClearBandInbox">Xóa tất cả trên vòng</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="band-strap bottom" aria-hidden="true"></div>
+        </div>
+
+        <div class="watch-mode-bar" role="group" aria-label="Chế độ màn hình Band 6">
+          <button type="button" class="wm-btn" data-wmode="face">Đồng hồ</button>
+          <button type="button" class="wm-btn active" data-wmode="popup">Chỉ đường</button>
+          <button type="button" class="wm-btn" data-wmode="inbox">Hộp thư</button>
+        </div>
+
+        <div class="watch-style-bar" role="group" aria-label="Đổi nhanh kiểu hiển thị trên đồng hồ">
+          <button type="button" class="ws-btn active" data-wstyle="BAND6_CLEAN">AMOLED</button>
+          <button type="button" class="ws-btn" data-wstyle="CONCEPT_MINIMAP">Mini-Map</button>
+          <button type="button" class="ws-btn" data-wstyle="BAND6_TEXT_RAW">Text gốc</button>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="tele-item">
+            <span class="tele-label">Trạng thái màn</span>
+            <span class="tele-val mono" id="teleScreenState">Sáng (Active)</span>
+          </div>
+          <div class="tele-item">
+            <span class="tele-label">Số lần rung</span>
+            <span class="tele-val mono" id="teleVibrateCount">0</span>
+          </div>
+          <div class="tele-item">
+            <span class="tele-label">Tin lưu / Tối đa</span>
+            <span class="tele-val mono" id="teleBufferCount">0 / 10</span>
+          </div>
+          <div class="tele-item">
+            <span class="tele-label">Độ dài Title/Body</span>
+            <span class="tele-val mono" id="teleCharLen">0 / 0 kt</span>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>

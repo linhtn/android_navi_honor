@@ -1,0 +1,202 @@
+package com.band6.mapssync.data
+
+import android.content.Context
+import com.band6.mapssync.domain.Band6Formatter
+import com.band6.mapssync.domain.Band6Payload
+import com.band6.mapssync.domain.DispatchLogEntry
+import com.band6.mapssync.domain.GoogleMapsParser
+import com.band6.mapssync.domain.NavigationThrottleEngine
+import com.band6.mapssync.domain.ParsedNavigationStep
+import com.band6.mapssync.domain.RawMapNotification
+import com.band6.mapssync.domain.ThrottleAction
+import com.band6.mapssync.service.Band6NotificationEmitter
+import com.band6.mapssync.util.PermissionHelper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+
+data class BridgeRuntimeState(
+    val syncRunning: Boolean = false,
+    val syncPaused: Boolean = false,
+    val liveUpdatesWarning: Boolean = false,
+    val activeStep: ParsedNavigationStep? = null,
+    val activePayload: Band6Payload? = null,
+    val lastRawNotification: RawMapNotification? = null,
+    val pushedCount: Int = 0,
+    val filteredCount: Int = 0,
+    val nextThresholdMeters: Int? = null,
+    val logs: List<DispatchLogEntry> = emptyList()
+)
+
+object BridgeStateHolder {
+
+    private const val MAX_LOGS = 50
+    private val throttleEngine = NavigationThrottleEngine()
+    private val logIdSeq = AtomicLong(1L)
+    private val timeFormatter = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+
+    private val _state = MutableStateFlow(BridgeRuntimeState())
+    val state: StateFlow<BridgeRuntimeState> = _state.asStateFlow()
+
+    fun init(context: Context) {
+        SettingsRepository.init(context)
+        val savedRunning = SettingsRepository.syncEnabled.value
+        val nextThreshold = throttleEngine.nextThresholdAfterLast(SettingsRepository.settings.value)
+        _state.update {
+            it.copy(
+                syncRunning = savedRunning && PermissionHelper.hasRequiredPermissions(context),
+                nextThresholdMeters = nextThreshold
+            )
+        }
+    }
+
+    fun startSync(context: Context): Boolean {
+        if (!PermissionHelper.hasRequiredPermissions(context)) return false
+        SettingsRepository.setSyncEnabled(true)
+        _state.update {
+            it.copy(
+                syncRunning = true,
+                syncPaused = false,
+                nextThresholdMeters = throttleEngine.nextThresholdAfterLast(SettingsRepository.settings.value)
+            )
+        }
+        return true
+    }
+
+    fun togglePause() {
+        _state.update { it.copy(syncPaused = !it.syncPaused) }
+    }
+
+    fun stopSync(context: Context) {
+        SettingsRepository.setSyncEnabled(false)
+        throttleEngine.reset()
+        Band6NotificationEmitter.clearAll(context)
+        _state.update {
+            it.copy(
+                syncRunning = false,
+                syncPaused = false,
+                liveUpdatesWarning = false,
+                activeStep = null,
+                activePayload = null,
+                nextThresholdMeters = SettingsRepository.settings.value.enabledThresholdsDesc.firstOrNull()
+            )
+        }
+    }
+
+    fun clearLiveUpdatesWarning() {
+        _state.update { it.copy(liveUpdatesWarning = false) }
+    }
+
+    fun reportLiveUpdatesWarning(raw: RawMapNotification) {
+        _state.update {
+            it.copy(
+                liveUpdatesWarning = true,
+                lastRawNotification = raw,
+                logs = (listOf(
+                    DispatchLogEntry(
+                        id = logIdSeq.getAndIncrement(),
+                        timestampText = timeFormatter.format(Date()),
+                        action = ThrottleAction.BLOCKED,
+                        source = "LIVE_UPDATES",
+                        bandTitle = "Ẩn nội dung Google Maps",
+                        bandBody = "Tắt Live Updates trong Cài đặt Maps",
+                        reason = "Phát hiện thông báo ongoing rỗng (Android 15/16 Live Updates)"
+                    )
+                ) + it.logs).take(MAX_LOGS)
+            )
+        }
+    }
+
+    fun onNavigationSessionEnded() {
+        throttleEngine.reset()
+        _state.update {
+            it.copy(
+                liveUpdatesWarning = false,
+                activeStep = null,
+                activePayload = null,
+                nextThresholdMeters = SettingsRepository.settings.value.enabledThresholdsDesc.firstOrNull()
+            )
+        }
+    }
+
+    fun clearLogs() {
+        _state.update { it.copy(logs = emptyList(), pushedCount = 0, filteredCount = 0) }
+    }
+
+    fun processIncomingNotification(
+        context: Context,
+        raw: RawMapNotification,
+        sourceOverride: String? = null,
+        bypassCooldown: Boolean = false
+    ) {
+        SettingsRepository.init(context)
+        val settings = SettingsRepository.settings.value
+        val parsedBase = GoogleMapsParser.parse(raw)
+        val parsed = if (sourceOverride != null) parsedBase.copy(source = sourceOverride) else parsedBase
+        val hasPerms = PermissionHelper.hasRequiredPermissions(context)
+        val current = _state.value
+
+        val decision = throttleEngine.evaluate(
+            step = parsed,
+            settings = settings,
+            syncRunning = current.syncRunning,
+            syncPaused = current.syncPaused,
+            hasRequiredPermissions = hasPerms,
+            nowMs = raw.timestampMs,
+            bypassCooldown = bypassCooldown
+        )
+
+        val payload = Band6Formatter.format(parsed, settings)
+        var emitted = false
+
+        if (decision.action == ThrottleAction.ALLOW) {
+            emitted = Band6NotificationEmitter.emit(
+                context = context,
+                payload = payload,
+                autoDismissOnPhone = settings.autoDismissPhoneNotification
+            )
+            if (emitted) {
+                throttleEngine.markDispatched(parsed, settings, raw.timestampMs)
+            }
+        }
+
+        val finalAction = if (decision.action == ThrottleAction.ALLOW && !emitted) {
+            ThrottleAction.BLOCKED
+        } else {
+            decision.action
+        }
+        val finalReason = if (decision.action == ThrottleAction.ALLOW && !emitted) {
+            "Không thể phát thông báo (thiếu quyền POST_NOTIFICATIONS)"
+        } else {
+            decision.reason
+        }
+
+        val logEntry = DispatchLogEntry(
+            id = logIdSeq.getAndIncrement(),
+            timestampText = timeFormatter.format(Date()),
+            action = finalAction,
+            source = parsed.source,
+            bandTitle = payload.title,
+            bandBody = payload.body,
+            reason = finalReason
+        )
+
+        _state.update { prev ->
+            prev.copy(
+                liveUpdatesWarning = false,
+                lastRawNotification = raw,
+                activeStep = if (finalAction == ThrottleAction.ALLOW) parsed else prev.activeStep,
+                activePayload = if (finalAction == ThrottleAction.ALLOW) payload else prev.activePayload,
+                pushedCount = if (finalAction == ThrottleAction.ALLOW) prev.pushedCount + 1 else prev.pushedCount,
+                filteredCount = if (finalAction == ThrottleAction.FILTERED) prev.filteredCount + 1 else prev.filteredCount,
+                nextThresholdMeters = throttleEngine.nextThresholdAfterLast(settings),
+                logs = (listOf(logEntry) + prev.logs).take(MAX_LOGS)
+            )
+        }
+    }
+}

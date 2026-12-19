@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Band6 Maps Sync</string>
+    <string name="listener_service_label">Band6 Maps Sync Listener</string>
+    <string name="channel_turn_alerts_name">Chỉ đường HONOR Band 6</string>
+    <string name="channel_turn_alerts_desc">Thông báo ngắn gọn từng ngã rẽ đẩy sang HONOR Band 6 qua Huawei/Honor Health</string>
+</resources>
