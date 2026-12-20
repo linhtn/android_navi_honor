@@ -54,19 +54,22 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.1.apk
           ls -lh Band6MapsSync-v1.0.1.apk
 
-      - name: Publish direct APK via GitHub Release
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create v1.0.1 Band6MapsSync-v1.0.1.apk \
-            --clobber \
-            --title "Band6 Maps Sync v1.0.1 (Signed Release)" \
-            --notes "APK đã ký đầy đủ chuẩn v1/v2/v3 (minSdk 24, Android 7.0–15), tải trực tiếp không bị nén .zip. Cài mượt trên OPPO/ColorOS."
-
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
           name: Band6MapsSync-v1.0.1-zip-archive
           path: Band6MapsSync-v1.0.1.apk
           if-no-files-found: error
+
+      - name: Publish direct APK via GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.0.1 >/dev/null 2>&1; then
+            gh release upload v1.0.1 Band6MapsSync-v1.0.1.apk --clobber
+          else
+            gh release create v1.0.1 Band6MapsSync-v1.0.1.apk \
+              --title "Band6 Maps Sync v1.0.1 (Signed Release)" \
+              --notes "APK đã ký đầy đủ chuẩn v1/v2/v3 (minSdk 24, Android 7.0–15), tải trực tiếp không bị nén .zip. Cài mượt trên OPPO/ColorOS."
+          fi
