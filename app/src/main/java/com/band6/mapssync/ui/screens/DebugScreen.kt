@@ -94,6 +94,11 @@ fun DebugScreen(
                     }) { Text("Test sau 5s (Khóa máy)") }
 
                     OutlinedButton(onClick = {
+                        BridgeStateHolder.scheduleArrowSampleTest(context, delayMs = 5000L)
+                        onShowMessage("Hãy KHÓA MÀN HÌNH ngay! Test bộ mũi tên sau 5s...")
+                    }) { Text("Test bộ mũi tên (5s)") }
+
+                    OutlinedButton(onClick = {
                         BridgeStateHolder.processIncomingNotification(
                             context = context,
                             raw = RawMapNotification("200 m", "Rẽ phải vào Đ. Nguyễn Trãi", "8 phút"),

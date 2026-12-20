@@ -51,14 +51,14 @@ jobs:
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
           gradle assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.2.apk
-          ls -lh Band6MapsSync-v1.0.2.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.3.apk
+          ls -lh Band6MapsSync-v1.0.3.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6MapsSync-v1.0.2-zip-archive
-          path: Band6MapsSync-v1.0.2.apk
+          name: Band6MapsSync-v1.0.3-zip-archive
+          path: Band6MapsSync-v1.0.3.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.2 >/dev/null 2>&1; then
-            gh release upload v1.0.2 Band6MapsSync-v1.0.2.apk --clobber
+          if gh release view v1.0.3 >/dev/null 2>&1; then
+            gh release upload v1.0.3 Band6MapsSync-v1.0.3.apk --clobber
           else
-            gh release create v1.0.2 Band6MapsSync-v1.0.2.apk \
-              --title "Band6 Maps Sync v1.0.2 (Fix Band 6 Push)" \
-              --notes "Sửa lỗi Huawei/Honor Health lọc bỏ thông báo im lặng & CATEGORY_NAVIGATION; đổi sang CATEGORY_MESSAGE + band6_turn_alerts_v2 + nút Test sau 5 giây (khóa màn hình)."
+            gh release create v1.0.3 Band6MapsSync-v1.0.3.apk \
+              --title "Band6 Maps Sync v1.0.3 (Big Map Arrows)" \
+              --notes "Thiết kế lại riêng theo ảnh thật HONOR Band 6: Title ≤10 ký tự không cắt ..., sơ đồ mũi tên rẽ lớn trong Body, icon mũi tên kiểu Google Maps trên điện thoại, nút Test bộ mũi tên (5s)."
           fi

@@ -5,11 +5,20 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
+import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.band6.mapssync.MainActivity
 import com.band6.mapssync.R
 import com.band6.mapssync.domain.Band6Payload
+import com.band6.mapssync.domain.ManeuverType
+import com.band6.mapssync.domain.UrgencyLevel
 import com.band6.mapssync.util.PermissionHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +42,6 @@ object Band6NotificationEmitter {
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        // Delete legacy silent channel so Android does not reuse cached silent settings
         runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
 
         val channel = NotificationChannel(
@@ -49,11 +57,6 @@ object Band6NotificationEmitter {
         nm.createNotificationChannel(channel)
     }
 
-    /**
-     * Huawei Health / Honor Health ignores FLAG_ONGOING_EVENT updates, silent alerts,
-     * and often skips CATEGORY_NAVIGATION. Use a normal non-silent CATEGORY_MESSAGE
-     * alert with an incremented ID so HONOR Band 6 wakes & vibrates reliably.
-     */
     fun emit(
         context: Context,
         payload: Band6Payload,
@@ -76,8 +79,15 @@ object Band6NotificationEmitter {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val turnIconRes = turnIconFor(payload.maneuver)
+        val accentColor = accentColorFor(payload.urgency)
+        val largeIconBitmap = renderTurnBadgeBitmap(appContext, turnIconRes, accentColor)
+
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_nav_notification)
+            .setSmallIcon(turnIconRes)
+            .setLargeIcon(largeIconBitmap)
+            .setColor(accentColor)
+            .setColorized(false)
             .setContentTitle(payload.title)
             .setContentText(payload.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(payload.body))
@@ -118,5 +128,42 @@ object Band6NotificationEmitter {
             nm.cancel(lastNotificationId)
             lastNotificationId = -1
         }
+    }
+
+    @DrawableRes
+    private fun turnIconFor(maneuver: ManeuverType): Int = when (maneuver) {
+        ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT -> R.drawable.ic_turn_right
+        ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT -> R.drawable.ic_turn_left
+        ManeuverType.STRAIGHT, ManeuverType.START -> R.drawable.ic_turn_straight
+        ManeuverType.ROUNDABOUT -> R.drawable.ic_turn_roundabout
+        ManeuverType.U_TURN -> R.drawable.ic_turn_uturn
+        ManeuverType.ARRIVE -> R.drawable.ic_turn_arrive
+        ManeuverType.OFF_ROUTE -> R.drawable.ic_turn_warning
+        ManeuverType.UNKNOWN -> R.drawable.ic_nav_notification
+    }
+
+    private fun accentColorFor(urgency: UrgencyLevel): Int = when (urgency) {
+        UrgencyLevel.DANGER -> Color.parseColor("#DC2626")
+        UrgencyLevel.URGENT -> Color.parseColor("#D97706")
+        UrgencyLevel.INFO -> Color.parseColor("#0284C7")
+        UrgencyLevel.ARRIVED, UrgencyLevel.NORMAL, UrgencyLevel.PREPARING -> Color.parseColor("#16A34A")
+    }
+
+    private fun renderTurnBadgeBitmap(
+        context: Context,
+        @DrawableRes iconRes: Int,
+        bgColor: Int
+    ): Bitmap? {
+        val drawable = ContextCompat.getDrawable(context, iconRes)?.mutate() ?: return null
+        val size = 128
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
+        canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), 28f, 28f, paint)
+        val pad = 22
+        drawable.setBounds(pad, pad, size - pad, size - pad)
+        drawable.setTint(Color.WHITE)
+        drawable.draw(canvas)
+        return bitmap
     }
 }

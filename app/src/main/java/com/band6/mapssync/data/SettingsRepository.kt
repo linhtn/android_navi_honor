@@ -71,9 +71,12 @@ object SettingsRepository {
             }.ifEmpty { BridgeSettings.defaultThresholds() }
         }
 
-        val displayStyle = sp.getString(KEY_DISPLAY_STYLE, null)
-            ?.let { runCatching { DisplayStyle.valueOf(it) }.getOrNull() }
-            ?: DisplayStyle.CLEAN
+        val displayStyle = when (sp.getString(KEY_DISPLAY_STYLE, null)) {
+            "MAP_ARROW_BIG", "CLEAN" -> DisplayStyle.MAP_ARROW_BIG
+            "UNICODE_BOLD", "UNICODE" -> DisplayStyle.UNICODE_BOLD
+            "COMPACT_ASCII" -> DisplayStyle.COMPACT_ASCII
+            else -> DisplayStyle.MAP_ARROW_BIG
+        }
 
         val companionApp = sp.getString(KEY_COMPANION_APP, null)
             ?.let { runCatching { CompanionApp.valueOf(it) }.getOrNull() }

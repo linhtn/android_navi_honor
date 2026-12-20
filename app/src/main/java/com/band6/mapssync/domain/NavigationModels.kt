@@ -15,9 +15,9 @@ enum class ManeuverType {
 }
 
 enum class DisplayStyle(val label: String, val subtitle: String) {
-    CLEAN("AMOLED Gọn", "Khoảng cách lớn + hành động"),
-    COMPACT_ASCII("ASCII >>>", "An toàn 100% mọi FW"),
-    UNICODE("Unicode →", "Dành cho bản quốc tế")
+    MAP_ARROW_BIG("Mũi tên lớn (Map)", "Sơ đồ rẽ to + tiêu đề ngắn"),
+    UNICODE_BOLD("Mũi tên →→→", "An toàn theo font Band 6"),
+    COMPACT_ASCII("ASCII >>>", "Thuần ASCII mọi firmware")
 }
 
 enum class CompanionApp(val displayName: String) {
@@ -47,7 +47,7 @@ data class ThresholdItem(
 
 data class BridgeSettings(
     val thresholds: List<ThresholdItem> = defaultThresholds(),
-    val displayStyle: DisplayStyle = DisplayStyle.CLEAN,
+    val displayStyle: DisplayStyle = DisplayStyle.MAP_ARROW_BIG,
     val stripDiacritics: Boolean = false,
     val minCooldownSeconds: Int = 3,
     val autoDismissPhoneNotification: Boolean = false,

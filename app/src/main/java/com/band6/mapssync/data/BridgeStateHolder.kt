@@ -155,6 +155,33 @@ object BridgeStateHolder {
         }
     }
 
+    fun scheduleArrowSampleTest(
+        context: Context,
+        delayMs: Long = 5000L
+    ) {
+        val appContext = context.applicationContext
+        scope.launch {
+            delay(delayMs)
+            val samplePayload = Band6Payload(
+                title = "TEST MUI",
+                body = "1: ┏━━━► ◄━━━┓\n2: ▲ ▼ ┃ ╭──►\n3: →→→ ←←← ↑↑↑\n4: >>> <<< ^^^",
+                distanceLabel = "TEST",
+                actionLabel = "Test mũi tên",
+                streetLabel = "Kiểm tra font Band 6",
+                etaLabel = "",
+                urgency = com.band6.mapssync.domain.UrgencyLevel.INFO,
+                urgencyBadge = "FONT",
+                progressPercent = 50,
+                maneuver = com.band6.mapssync.domain.ManeuverType.TURN_RIGHT
+            )
+            Band6NotificationEmitter.emit(
+                context = appContext,
+                payload = samplePayload,
+                autoDismissOnPhone = false
+            )
+        }
+    }
+
     fun processIncomingNotification(
         context: Context,
         raw: RawMapNotification,
