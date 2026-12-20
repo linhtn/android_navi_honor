@@ -89,6 +89,11 @@ fun DebugScreen(
                     }) { Text("Đã đến nơi") }
 
                     OutlinedButton(onClick = {
+                        BridgeStateHolder.scheduleDelayedTest(context, delayMs = 5000L)
+                        onShowMessage("Hãy KHÓA MÀN HÌNH ngay! Sẽ bắn sau 5 giây...")
+                    }) { Text("Test sau 5s (Khóa máy)") }
+
+                    OutlinedButton(onClick = {
                         BridgeStateHolder.processIncomingNotification(
                             context = context,
                             raw = RawMapNotification("200 m", "Rẽ phải vào Đ. Nguyễn Trãi", "8 phút"),

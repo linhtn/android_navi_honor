@@ -175,8 +175,8 @@ fun SettingsScreen(
                     }
                 )
                 ToggleRow(
-                    title = "Tự xóa tin trên điện thoại (2.5s)",
-                    subtitle = "Giữ gọn thanh trạng thái, Band 6 vẫn lưu bình thường",
+                    title = "Tự xóa tin trên điện thoại (8s)",
+                    subtitle = "Giữ gọn thanh trạng thái, vẫn đủ thời gian đẩy sang Band 6",
                     checked = settings.autoDismissPhoneNotification,
                     onCheckedChange = { checked ->
                         SettingsRepository.updateSettings { it.copy(autoDismissPhoneNotification = checked) }

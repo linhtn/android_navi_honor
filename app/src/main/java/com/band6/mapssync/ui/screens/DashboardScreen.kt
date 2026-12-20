@@ -269,7 +269,7 @@ fun DashboardScreen(
                     sourceOverride = "MANUAL_TEST",
                     bypassCooldown = true
                 )
-                onShowMessage("Đã bắn thông báo test lên HONOR Band 6!")
+                onShowMessage("Đã bắn thông báo test lên điện thoại & Band 6!")
             },
             modifier = Modifier.fillMaxWidth(),
             border = BorderStroke(1.dp, AccentInfo.copy(alpha = 0.55f)),
@@ -279,6 +279,30 @@ fun DashboardScreen(
             Spacer(Modifier.width(8.dp))
             Text("Gửi tin test lên HONOR Band 6 ngay")
         }
+
+        OutlinedButton(
+            onClick = {
+                if (!postNotifGranted) {
+                    onShowMessage("Cần cấp quyền POST_NOTIFICATIONS để gửi tin test.")
+                    return@OutlinedButton
+                }
+                BridgeStateHolder.scheduleDelayedTest(context, delayMs = 5000L)
+                onShowMessage("Hãy KHÓA MÀN HÌNH ngay! Thông báo sẽ bắn sau 5 giây...")
+            },
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, AccentWarning.copy(alpha = 0.55f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentWarning)
+        ) {
+            Icon(Icons.Rounded.NotificationsActive, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Test sau 5 giây (Khóa màn hình ngay)")
+        }
+
+        Text(
+            text = "Mẹo: Trong ${settings.companionApp.displayName}, hãy BẬT thông báo cho Band6 Maps Sync và TẮT mục \"Chỉ thông báo khi tắt màn hình\" nếu muốn test lúc mở máy.",
+            color = TextMuted,
+            fontSize = 11.5.sp
+        )
 
         // Permissions Checklist
         Card(

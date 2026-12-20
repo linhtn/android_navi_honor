@@ -11,10 +11,15 @@ import com.band6.mapssync.domain.RawMapNotification
 import com.band6.mapssync.domain.ThrottleAction
 import com.band6.mapssync.service.Band6NotificationEmitter
 import com.band6.mapssync.util.PermissionHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,6 +44,7 @@ object BridgeStateHolder {
     private val throttleEngine = NavigationThrottleEngine()
     private val logIdSeq = AtomicLong(1L)
     private val timeFormatter = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _state = MutableStateFlow(BridgeRuntimeState())
     val state: StateFlow<BridgeRuntimeState> = _state.asStateFlow()
@@ -126,6 +132,27 @@ object BridgeStateHolder {
 
     fun clearLogs() {
         _state.update { it.copy(logs = emptyList(), pushedCount = 0, filteredCount = 0) }
+    }
+
+    fun scheduleDelayedTest(
+        context: Context,
+        delayMs: Long = 5000L
+    ) {
+        val appContext = context.applicationContext
+        scope.launch {
+            delay(delayMs)
+            processIncomingNotification(
+                context = appContext,
+                raw = RawMapNotification(
+                    title = "150 m",
+                    text = "Rẽ phải vào Đ. Nguyễn Trãi",
+                    subText = "8 phút · 2,4 km",
+                    ongoing = false
+                ),
+                sourceOverride = "MANUAL_TEST",
+                bypassCooldown = true
+            )
+        }
     }
 
     fun processIncomingNotification(

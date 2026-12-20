@@ -50,7 +50,7 @@ data class BridgeSettings(
     val displayStyle: DisplayStyle = DisplayStyle.CLEAN,
     val stripDiacritics: Boolean = false,
     val minCooldownSeconds: Int = 3,
-    val autoDismissPhoneNotification: Boolean = true,
+    val autoDismissPhoneNotification: Boolean = false,
     val companionApp: CompanionApp = CompanionApp.HUAWEI_HEALTH
 ) {
     val enabledThresholdsAsc: List<Int>

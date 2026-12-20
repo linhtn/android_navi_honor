@@ -34,7 +34,7 @@ class NavigationThrottleEngine {
     ): ThrottleDecision {
         val isManualTest = step.source == "FONT_TEST" || step.source == "MANUAL_TEST"
 
-        if (!hasRequiredPermissions) {
+        if (!hasRequiredPermissions && !isManualTest) {
             return ThrottleDecision(
                 action = ThrottleAction.BLOCKED,
                 reason = "Thiếu quyền Notification Access hoặc POST_NOTIFICATIONS"

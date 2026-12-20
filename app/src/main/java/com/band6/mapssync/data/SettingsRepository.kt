@@ -84,7 +84,7 @@ object SettingsRepository {
             displayStyle = displayStyle,
             stripDiacritics = sp.getBoolean(KEY_STRIP_DIACRITICS, false),
             minCooldownSeconds = sp.getInt(KEY_COOLDOWN, 3).coerceIn(1, 30),
-            autoDismissPhoneNotification = sp.getBoolean(KEY_AUTO_DISMISS, true),
+            autoDismissPhoneNotification = sp.getBoolean(KEY_AUTO_DISMISS, false),
             companionApp = companionApp
         )
     }

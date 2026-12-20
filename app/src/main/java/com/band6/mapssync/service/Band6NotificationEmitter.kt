@@ -20,10 +20,11 @@ import java.util.concurrent.atomic.AtomicInteger
 
 object Band6NotificationEmitter {
 
-    const val CHANNEL_ID = "band6_turn_alerts"
-    private const val BASE_NOTIFICATION_ID = 4100
+    const val CHANNEL_ID = "band6_turn_alerts_v2"
+    private const val LEGACY_CHANNEL_ID = "band6_turn_alerts"
+    private const val BASE_NOTIFICATION_ID = 4200
     private const val CANCEL_BEFORE_NOTIFY_DELAY_MS = 150L
-    private const val AUTO_DISMISS_DELAY_MS = 2500L
+    private const val AUTO_DISMISS_DELAY_MS = 8000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val nextId = AtomicInteger(BASE_NOTIFICATION_ID)
@@ -32,23 +33,26 @@ object Band6NotificationEmitter {
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        // Delete legacy silent channel so Android does not reuse cached silent settings
+        runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+
         val channel = NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.channel_turn_alerts_name),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = context.getString(R.string.channel_turn_alerts_desc)
-            enableVibration(false)
-            setSound(null, null)
-            setShowBadge(false)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 150L)
+            setShowBadge(true)
         }
         nm.createNotificationChannel(channel)
     }
 
     /**
-     * Huawei Health / Honor Health ignores FLAG_ONGOING_EVENT updates.
-     * We cancel the previous alert, wait ~150ms, and emit a new non-ongoing
-     * high-priority alert with an incremented ID so HONOR Band 6 wakes & vibrates.
+     * Huawei Health / Honor Health ignores FLAG_ONGOING_EVENT updates, silent alerts,
+     * and often skips CATEGORY_NAVIGATION. Use a normal non-silent CATEGORY_MESSAGE
+     * alert with an incremented ID so HONOR Band 6 wakes & vibrates reliably.
      */
     fun emit(
         context: Context,
@@ -78,11 +82,14 @@ object Band6NotificationEmitter {
             .setContentText(payload.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(payload.body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
             .setOngoing(false)
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
-            .setSilent(true)
             .setContentIntent(contentIntent)
             .build()
 
