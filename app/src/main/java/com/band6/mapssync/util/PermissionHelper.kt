@@ -61,23 +61,36 @@ object PermissionHelper {
     }
 
     fun openGoogleMapsNotificationSettings(context: Context) {
-        val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-            putExtra(Settings.EXTRA_APP_PACKAGE, GOOGLE_MAPS_PACKAGE)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
         val appInfoFallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.parse("package:$GOOGLE_MAPS_PACKAGE")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(appNotifIntent) }
-            .onFailure { runCatching { context.startActivity(appInfoFallback) } }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, GOOGLE_MAPS_PACKAGE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(appNotifIntent) }
+                .onFailure { runCatching { context.startActivity(appInfoFallback) } }
+        } else {
+            runCatching { context.startActivity(appInfoFallback) }
+        }
     }
 
     fun openAppNotificationSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        val appInfoFallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${context.packageName}")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(intent) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(intent) }
+                .onFailure { runCatching { context.startActivity(appInfoFallback) } }
+        } else {
+            runCatching { context.startActivity(appInfoFallback) }
+        }
     }
 }
