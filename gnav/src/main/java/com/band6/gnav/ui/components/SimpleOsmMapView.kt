@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.drawable.BitmapDrawable
@@ -32,29 +33,21 @@ import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 
-private val DARK_MINIMAL_TILES = XYTileSource(
-    "CartoDarkMatter",
+private val OSM_STANDARD_TILES = XYTileSource(
+    "OpenStreetMapStandard",
     2,
     19,
     256,
     ".png",
-    arrayOf(
-        "https://a.basemaps.cartocdn.com/dark_all/",
-        "https://b.basemaps.cartocdn.com/dark_all/",
-        "https://c.basemaps.cartocdn.com/dark_all/"
-    )
+    arrayOf("https://tile.openstreetmap.org/")
 )
 
-private val LIGHT_VOYAGER_TILES = XYTileSource(
-    "CartoVoyager",
-    2,
-    19,
-    256,
-    ".png",
-    arrayOf(
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-        "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-        "https://c.basemaps.cartocdn.com/rastertiles/voyager/"
+private val DARK_MAP_COLOR_FILTER = ColorMatrixColorFilter(
+    floatArrayOf(
+        -0.92f, 0f, 0f, 0f, 240f,
+        0f, -0.92f, 0f, 0f, 245f,
+        0f, 0f, -0.88f, 0f, 246f,
+        0f, 0f, 0f, 1f, 0f
     )
 )
 
@@ -96,7 +89,10 @@ fun SimpleOsmMapView(
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isTilesScaledToDpi = true
-            setTileSource(if (mapTheme == MapTheme.DARK_MINIMAL) DARK_MINIMAL_TILES else LIGHT_VOYAGER_TILES)
+            setTileSource(OSM_STANDARD_TILES)
+            overlayManager.tilesOverlay.setColorFilter(
+                if (mapTheme == MapTheme.DARK_MINIMAL) DARK_MAP_COLOR_FILTER else null
+            )
             holder.activeTheme = mapTheme
             val start = userLocation ?: NavigationSessionManager.DEFAULT_ORIGIN
             controller.setZoom(15.5)
@@ -135,9 +131,11 @@ fun SimpleOsmMapView(
         modifier = modifier,
         factory = { mapView },
         update = { mv ->
-            // 1. Theme switch
+            // 1. Theme switch (official OpenStreetMap tiles + night-mode color filter)
             if (holder.activeTheme != mapTheme) {
-                mv.setTileSource(if (mapTheme == MapTheme.DARK_MINIMAL) DARK_MINIMAL_TILES else LIGHT_VOYAGER_TILES)
+                mv.overlayManager.tilesOverlay.setColorFilter(
+                    if (mapTheme == MapTheme.DARK_MINIMAL) DARK_MAP_COLOR_FILTER else null
+                )
                 holder.activeTheme = mapTheme
             }
 

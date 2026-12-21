@@ -12,8 +12,8 @@ enum class TravelMode(val label: String, val osrmSubpath: String) {
 }
 
 enum class MapTheme(val label: String) {
-    DARK_MINIMAL("Tối tối giản"),
-    LIGHT_VOYAGER("Sáng dễ nhìn")
+    DARK_MINIMAL("Ban đêm"),
+    LIGHT_VOYAGER("Sáng (OpenStreetMap)")
 }
 
 enum class ManeuverType {
@@ -100,7 +100,7 @@ data class Band6Payload(
 )
 
 data class GNavSettings(
-    val mapTheme: MapTheme = MapTheme.DARK_MINIMAL,
+    val mapTheme: MapTheme = MapTheme.LIGHT_VOYAGER,
     val travelMode: TravelMode = TravelMode.MOTORBIKE_CAR,
     val displayStyle: DisplayStyle = DisplayStyle.SIMPLE_CLEAR,
     val continuousMode: Boolean = true,
