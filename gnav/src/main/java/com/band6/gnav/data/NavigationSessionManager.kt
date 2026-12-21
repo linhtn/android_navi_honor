@@ -292,13 +292,17 @@ object NavigationSessionManager {
         val route = _state.value.selectedRoute ?: return
         if (route.geometry.size < 2) return
 
-        // Make sure real GPS service is stopped during demo
-        stopForegroundService(appContext)
+        // Start foreground service in dataSync mode so Demo keeps running when screen is off
         stopDemoJob()
 
         dispatcher.reset()
         navEngine = GpsNavigationEngine(route)
         val totalLen = GeoMath.polylineLengthMeters(route.geometry)
+
+        val demoIntent = Intent(appContext, NavigationForegroundService::class.java).apply {
+            action = NavigationForegroundService.ACTION_START_DEMO
+        }
+        ContextCompat.startForegroundService(appContext, demoIntent)
 
         _state.update {
             it.copy(
@@ -320,6 +324,7 @@ object NavigationSessionManager {
                 val progress = _state.value.activeProgress
                 if (progress?.arrived == true || traveled >= totalLen) {
                     _state.update { it.copy(navMode = NavMode.ARRIVED, statusMessage = "Đã hoàn tất chạy thử!") }
+                    stopForegroundService(appContext)
                     break
                 }
                 delay(1_000L)
@@ -437,14 +442,13 @@ object NavigationSessionManager {
             appendLog(payload, if (emitted) decision.reason else "Thiếu quyền POST_NOTIFICATIONS", emitted)
         }
 
-        if (!isDemo) {
-            val fgText = if (progress.arrived) {
-                "Đã đến nơi: ${_state.value.destination?.name.orEmpty()}"
-            } else {
-                "${payload.title} · ${payload.streetLabel}"
-            }
-            Band6AlertEmitter.updateForegroundText(context, fgText)
+        val fgText = if (progress.arrived) {
+            "Đã đến nơi: ${_state.value.destination?.name.orEmpty()}"
+        } else {
+            val prefix = if (isDemo) "[Demo] " else ""
+            "$prefix${payload.title} · ${payload.streetLabel}"
         }
+        Band6AlertEmitter.updateForegroundText(context, fgText)
 
         _state.update {
             it.copy(

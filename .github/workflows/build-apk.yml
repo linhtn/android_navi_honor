@@ -51,14 +51,14 @@ jobs:
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
           gradle :gnav:assembleRelease --stacktrace
-          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.5.apk
-          ls -lh Band6GNav-v1.0.5.apk
+          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.6.apk
+          ls -lh Band6GNav-v1.0.6.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6GNav-v1.0.5-zip-archive
-          path: Band6GNav-v1.0.5.apk
+          name: Band6GNav-v1.0.6-zip-archive
+          path: Band6GNav-v1.0.6.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view gnav-v1.0.5 >/dev/null 2>&1; then
-            gh release upload gnav-v1.0.5 Band6GNav-v1.0.5.apk --clobber
+          if gh release view gnav-v1.0.6 >/dev/null 2>&1; then
+            gh release upload gnav-v1.0.6 Band6GNav-v1.0.6.apk --clobber
           else
-            gh release create gnav-v1.0.5 Band6GNav-v1.0.5.apk \
-              --title "Band6 GNav v1.0.5 (Motorbike Shortcuts + Calm Alert Pacing)" \
-              --notes "Gộp cả 2 nâng cấp: (1) Xe máy đi tắt đúng chất (Valhalla motorcycle, shortest=true, alley_factor=0.5, tránh cao tốc) kèm tuyến đường lớn so sánh; (2) Giảm rung quá nhiều trên Band 6 — mặc định mức Vừa đủ (3 lần/ngã rẽ: 200m → 90m → 35m), không nhắc lặp đèn đỏ, không spam khi đi thẳng; tùy chọn 3 mức (Ít báo / Vừa đủ / Liên tục)."
+            gh release create gnav-v1.0.6 Band6GNav-v1.0.6.apk \
+              --title "Band6 GNav v1.0.6 (Screen-Off Background Fix)" \
+              --notes "Khắc phục ngừng chạy khi tắt màn hình trên OPPO/Android 14–17: giữ CPU bằng PARTIAL_WAKE_LOCK cho GPS & Demo, thêm FUSED_PROVIDER (API 31+), giữ WakeLock ngắn khi phát thông báo Band 6, bật Foreground Service (dataSync) cho cả chế độ Demo và hiện nút Cho chạy tắt màn hình (Pin) ngay trên màn hình bản đồ."
           fi

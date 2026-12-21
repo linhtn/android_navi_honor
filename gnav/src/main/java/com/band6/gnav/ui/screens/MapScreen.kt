@@ -99,8 +99,10 @@ fun MapScreen(
     recentPlaces: List<PlaceResult>,
     locationGranted: Boolean,
     postNotifGranted: Boolean,
+    batteryIgnored: Boolean,
     onRequestLocation: () -> Unit,
     onRequestPostNotif: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -161,7 +163,7 @@ fun MapScreen(
                 )
 
                 // Permission warning chips
-                if (!locationGranted || !postNotifGranted) {
+                if (!locationGranted || !postNotifGranted || !batteryIgnored) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -171,6 +173,9 @@ fun MapScreen(
                         }
                         if (!postNotifGranted) {
                             PermissionChip("Cấp quyền thông báo Band 6", AccentCyan, onRequestPostNotif)
+                        }
+                        if (!batteryIgnored) {
+                            PermissionChip("Cho chạy tắt màn hình (Pin)", AccentEmerald, onOpenBatterySettings)
                         }
                     }
                 }

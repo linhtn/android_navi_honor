@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -111,12 +112,27 @@ object Band6AlertEmitter {
         val newId = nextId.incrementAndGet()
         lastTurnNotificationId = newId
 
+        val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val emitWakeLock = pm?.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "Band6GNav::EmitWakeLock"
+        )?.apply {
+            setReferenceCounted(false)
+            runCatching { acquire(3_000L) }
+        }
+
         scope.launch {
-            if (previousId > 0) {
-                nm.cancel(previousId)
-                delay(CANCEL_BEFORE_NOTIFY_DELAY_MS)
+            try {
+                if (previousId > 0) {
+                    nm.cancel(previousId)
+                    delay(CANCEL_BEFORE_NOTIFY_DELAY_MS)
+                }
+                nm.notify(newId, notification)
+            } finally {
+                runCatching {
+                    if (emitWakeLock?.isHeld == true) emitWakeLock.release()
+                }
             }
-            nm.notify(newId, notification)
 
             if (autoDismissOnPhone) {
                 delay(AUTO_DISMISS_DELAY_MS)

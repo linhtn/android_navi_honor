@@ -279,8 +279,10 @@ private fun GNavMainApp(
                     recentPlaces = recentPlaces,
                     locationGranted = locationGranted,
                     postNotifGranted = postNotifGranted,
+                    batteryIgnored = batteryIgnored,
                     onRequestLocation = requestLocation,
                     onRequestPostNotif = requestPostNotif,
+                    onOpenBatterySettings = { PermissionHelper.openBatteryOptimizationSettings(activity) },
                     onShowMessage = showMessage
                 )
 
