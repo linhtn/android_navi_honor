@@ -2,6 +2,7 @@ package com.band6.mapssync.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.band6.mapssync.domain.AlertPacing
 import com.band6.mapssync.domain.BridgeSettings
 import com.band6.mapssync.domain.CompanionApp
 import com.band6.mapssync.domain.DisplayStyle
@@ -17,7 +18,7 @@ object SettingsRepository {
     private const val KEY_THRESHOLDS = "thresholds"
     private const val KEY_DISPLAY_STYLE = "display_style"
     private const val KEY_STRIP_DIACRITICS = "strip_diacritics"
-    private const val KEY_CONTINUOUS_MODE = "continuous_mode"
+    private const val KEY_ALERT_PACING = "alert_pacing"
     private const val KEY_COOLDOWN = "min_cooldown_sec"
     private const val KEY_AUTO_DISMISS = "auto_dismiss"
     private const val KEY_COMPANION_APP = "companion_app"
@@ -47,7 +48,7 @@ object SettingsRepository {
             )
             putString(KEY_DISPLAY_STYLE, next.displayStyle.name)
             putBoolean(KEY_STRIP_DIACRITICS, next.stripDiacritics)
-            putBoolean(KEY_CONTINUOUS_MODE, next.continuousMode)
+            putString(KEY_ALERT_PACING, next.alertPacing.name)
             putInt(KEY_COOLDOWN, next.minCooldownSeconds.coerceIn(1, 30))
             putBoolean(KEY_AUTO_DISMISS, next.autoDismissPhoneNotification)
             putString(KEY_COMPANION_APP, next.companionApp.name)
@@ -84,12 +85,16 @@ object SettingsRepository {
             ?.let { runCatching { CompanionApp.valueOf(it) }.getOrNull() }
             ?: CompanionApp.HUAWEI_HEALTH
 
+        val alertPacing = sp.getString(KEY_ALERT_PACING, null)
+            ?.let { runCatching { AlertPacing.valueOf(it) }.getOrNull() }
+            ?: AlertPacing.BALANCED
+
         return BridgeSettings(
             thresholds = thresholds,
             displayStyle = displayStyle,
             stripDiacritics = sp.getBoolean(KEY_STRIP_DIACRITICS, false),
-            continuousMode = sp.getBoolean(KEY_CONTINUOUS_MODE, true),
-            minCooldownSeconds = sp.getInt(KEY_COOLDOWN, 2).coerceIn(1, 30),
+            alertPacing = alertPacing,
+            minCooldownSeconds = sp.getInt(KEY_COOLDOWN, 6).coerceIn(1, 30),
             autoDismissPhoneNotification = sp.getBoolean(KEY_AUTO_DISMISS, false),
             companionApp = companionApp
         )

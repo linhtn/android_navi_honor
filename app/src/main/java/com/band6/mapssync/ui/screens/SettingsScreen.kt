@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.band6.mapssync.data.SettingsRepository
+import com.band6.mapssync.domain.AlertPacing
 import com.band6.mapssync.domain.BridgeSettings
 import com.band6.mapssync.domain.CompanionApp
 import com.band6.mapssync.domain.DisplayStyle
@@ -82,15 +83,19 @@ fun SettingsScreen(
             shape = RoundedCornerShape(14.dp)
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ToggleRow(
-                    title = "Báo liên tục mọi thay đổi khoảng cách",
-                    subtitle = "BẬT: đẩy mỗi lần Google Maps đổi mét (cách nhau theo Cooldown). TẮT: chỉ báo theo mốc bên dưới.",
-                    checked = settings.continuousMode,
-                    onCheckedChange = { checked ->
-                        SettingsRepository.updateSettings { it.copy(continuousMode = checked) }
+                Text("Tần suất báo lên HONOR Band 6", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AlertPacing.entries.forEach { pacing ->
+                        FilterChip(
+                            selected = settings.alertPacing == pacing,
+                            onClick = { SettingsRepository.updateSettings { it.copy(alertPacing = pacing) } },
+                            label = { Text(pacing.label) }
+                        )
                     }
-                )
-                Text("Mốc khoảng cách báo rẽ (khi tắt Báo liên tục)", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
+                Text(settings.alertPacing.subtitle, color = TextMuted, fontSize = 11.5.sp)
+                if (settings.alertPacing == AlertPacing.CUSTOM) {
+                Text("Mốc khoảng cách báo rẽ tùy chỉnh", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -154,6 +159,7 @@ fun SettingsScreen(
                     }) { Text("Thêm") }
                 }
                 thresholdError?.let { Text(it, color = AccentDanger, fontSize = 12.sp) }
+                }
             }
         }
 

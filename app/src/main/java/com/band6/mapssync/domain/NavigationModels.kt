@@ -25,6 +25,18 @@ enum class CompanionApp(val displayName: String) {
     HONOR_HEALTH("Honor Health")
 }
 
+enum class AlertPacing(
+    val label: String,
+    val subtitle: String,
+    val defaultBucketsAsc: List<Int>,
+    val maxWakeRepeats: Int
+) {
+    MINIMAL("Ít báo (2 lần/rẽ)", "Chỉ báo 150m và 40m, không nhắc đèn đỏ", listOf(40, 150), 0),
+    BALANCED("Vừa đủ (3 lần/rẽ)", "Báo 200m → 90m → 35m (Khuyên dùng)", listOf(35, 90, 200), 0),
+    FREQUENT("Liên tục (5 lần/rẽ)", "Báo 300m → 180m → 100m → 60m → 30m", listOf(30, 60, 100, 180, 300), 1),
+    CUSTOM("Tùy chỉnh mốc", "Dùng các mốc khoảng cách do bạn chọn bên dưới", emptyList(), 0)
+}
+
 enum class UrgencyLevel {
     INFO,
     NORMAL,
@@ -49,11 +61,21 @@ data class BridgeSettings(
     val thresholds: List<ThresholdItem> = defaultThresholds(),
     val displayStyle: DisplayStyle = DisplayStyle.SIMPLE_CLEAR,
     val stripDiacritics: Boolean = false,
-    val continuousMode: Boolean = true,
-    val minCooldownSeconds: Int = 2,
+    val alertPacing: AlertPacing = AlertPacing.BALANCED,
+    val minCooldownSeconds: Int = 6,
     val autoDismissPhoneNotification: Boolean = false,
     val companionApp: CompanionApp = CompanionApp.HUAWEI_HEALTH
 ) {
+    val activeBucketsAsc: List<Int>
+        get() = if (alertPacing == AlertPacing.CUSTOM) {
+            enabledThresholdsAsc
+        } else {
+            alertPacing.defaultBucketsAsc
+        }
+
+    val activeBucketsDesc: List<Int>
+        get() = activeBucketsAsc.sortedDescending()
+
     val enabledThresholdsAsc: List<Int>
         get() = thresholds.filter { it.enabled }.map { it.meters }.sorted()
 

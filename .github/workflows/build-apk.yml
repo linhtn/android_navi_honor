@@ -43,22 +43,22 @@ jobs:
             -keypass band6mapssync2026 \
             -dname "CN=Band6 GNav, OU=Personal, O=Band6Sync, L=HCMC, ST=VN, C=VN"
 
-      - name: Build Signed Release APK (:gnav)
+      - name: Build Signed Release APK (:app)
         env:
           RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
           RELEASE_STORE_PASSWORD: band6mapssync2026
           RELEASE_KEY_ALIAS: band6release
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
-          gradle :gnav:assembleRelease --stacktrace
-          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.6.apk
-          ls -lh Band6GNav-v1.0.6.apk
+          gradle :app:assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.6.apk
+          ls -lh Band6MapsSync-v1.0.6.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6GNav-v1.0.6-zip-archive
-          path: Band6GNav-v1.0.6.apk
+          name: Band6MapsSync-v1.0.6-zip-archive
+          path: Band6MapsSync-v1.0.6.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view gnav-v1.0.6 >/dev/null 2>&1; then
-            gh release upload gnav-v1.0.6 Band6GNav-v1.0.6.apk --clobber
+          if gh release view v1.0.6 >/dev/null 2>&1; then
+            gh release upload v1.0.6 Band6MapsSync-v1.0.6.apk --clobber
           else
-            gh release create gnav-v1.0.6 Band6GNav-v1.0.6.apk \
-              --title "Band6 GNav v1.0.6 (Screen-Off Background Fix)" \
-              --notes "Khắc phục ngừng chạy khi tắt màn hình trên OPPO/Android 14–17: giữ CPU bằng PARTIAL_WAKE_LOCK cho GPS & Demo, thêm FUSED_PROVIDER (API 31+), giữ WakeLock ngắn khi phát thông báo Band 6, bật Foreground Service (dataSync) cho cả chế độ Demo và hiện nút Cho chạy tắt màn hình (Pin) ngay trên màn hình bản đồ."
+            gh release create v1.0.6 Band6MapsSync-v1.0.6.apk \
+              --title "Band6 Maps Sync v1.0.6 (Calm Pacing + Screen-Off WakeLock)" \
+              --notes "Đồng bộ 2 cải tiến sang app chính dùng Google Maps: (1) Thêm PARTIAL_WAKE_LOCK 3s khi phát thông báo tránh trễ nhịp khi tắt màn hình trên OPPO; (2) 3 mức tần suất báo (Ít báo 2 lần / Vừa đủ 3 lần mặc định: 200m → 90m → 35m / Liên tục 5 lần + Tùy chỉnh mốc), không spam đếm lùi khi đi thẳng, cooldown mặc định 6s."
           fi
