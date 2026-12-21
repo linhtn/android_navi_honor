@@ -7,7 +7,14 @@ class NavigationThrottleEngine {
     private var lastManeuver: ManeuverType? = null
     private var lastStreet: String? = null
     private var lastThresholdMeters: Int? = null
+    private var lastDispatchedDistanceMeters: Int? = null
     private var lastDispatchedAtMs: Long = 0L
+
+    companion object {
+        private const val REPEAT_REMINDER_INTERVAL_MS = 12_000L
+        private const val REPEAT_PROGRESS_DELTA_METERS = 40
+        private const val APPROACH_ZONE_METERS = 250
+    }
 
     fun matchThreshold(distanceMeters: Int?, settings: BridgeSettings): Int? {
         if (distanceMeters == null) return null
@@ -77,29 +84,52 @@ class NavigationThrottleEngine {
             )
         }
 
-        if (step.distanceMeters != null && lastThresholdMeters != null && bucket != null) {
-            if (bucket >= lastThresholdMeters!!) {
+        val elapsedMs = nowMs - lastDispatchedAtMs
+        val elapsedSec = elapsedMs / 1000.0
+        val currentDist = step.distanceMeters
+        val prevDist = lastDispatchedDistanceMeters
+
+        // Never spam when stopped at a red light (distance unchanged)
+        if (currentDist != null && prevDist != null && currentDist == prevDist) {
+            return ThrottleDecision(
+                action = ThrottleAction.FILTERED,
+                reason = "Đang đứng yên tại ${currentDist}m (chống spam)",
+                matchedThresholdMeters = bucket
+            )
+        }
+
+        val crossedLowerBucket = currentDist != null && lastThresholdMeters != null &&
+            bucket != null && bucket < lastThresholdMeters!!
+
+        // Wake Band 6 again when actively approaching a turn so the screen stays helpful
+        val movedCloserInApproach = currentDist != null && prevDist != null &&
+            currentDist < prevDist && currentDist <= APPROACH_ZONE_METERS &&
+            (elapsedMs >= REPEAT_REMINDER_INTERVAL_MS || (prevDist - currentDist) >= REPEAT_PROGRESS_DELTA_METERS)
+
+        if (crossedLowerBucket || movedCloserInApproach) {
+            if (!bypassCooldown && lastDispatchedAtMs > 0L && elapsedSec < settings.minCooldownSeconds) {
+                val formatted = String.format(Locale.US, "%.1f", elapsedSec)
                 return ThrottleDecision(
                     action = ThrottleAction.FILTERED,
-                    reason = "Chống spam: ${step.distanceMeters}m vẫn thuộc mốc ${lastThresholdMeters}m",
+                    reason = "Chống spam (Cooldown): mới đẩy ${formatted}s trước (< ${settings.minCooldownSeconds}s)",
                     matchedThresholdMeters = bucket
                 )
             }
-        }
-
-        val elapsedSec = (nowMs - lastDispatchedAtMs) / 1000.0
-        if (!bypassCooldown && lastDispatchedAtMs > 0L && elapsedSec < settings.minCooldownSeconds) {
-            val formatted = String.format(Locale.US, "%.1f", elapsedSec)
+            val reason = if (crossedLowerBucket) {
+                "Chạm mốc cảnh báo mới (${bucket}m)"
+            } else {
+                "Nhắc lại khi đang tiến gần (${currentDist}m)"
+            }
             return ThrottleDecision(
-                action = ThrottleAction.FILTERED,
-                reason = "Chống spam (Cooldown): mới đẩy ${formatted}s trước (< ${settings.minCooldownSeconds}s)",
+                action = ThrottleAction.ALLOW,
+                reason = reason,
                 matchedThresholdMeters = bucket
             )
         }
 
         return ThrottleDecision(
-            action = ThrottleAction.ALLOW,
-            reason = "Chạm mốc cảnh báo mới (${bucket ?: step.distanceMeters}m)",
+            action = ThrottleAction.FILTERED,
+            reason = "Chống spam: ${currentDist}m vẫn thuộc mốc ${lastThresholdMeters}m",
             matchedThresholdMeters = bucket
         )
     }
@@ -112,6 +142,7 @@ class NavigationThrottleEngine {
         lastManeuver = step.maneuver
         lastStreet = step.streetName
         lastThresholdMeters = matchThreshold(step.distanceMeters, settings)
+        lastDispatchedDistanceMeters = step.distanceMeters
         lastDispatchedAtMs = nowMs
     }
 
@@ -119,6 +150,7 @@ class NavigationThrottleEngine {
         lastManeuver = null
         lastStreet = null
         lastThresholdMeters = null
+        lastDispatchedDistanceMeters = null
         lastDispatchedAtMs = 0L
     }
 }

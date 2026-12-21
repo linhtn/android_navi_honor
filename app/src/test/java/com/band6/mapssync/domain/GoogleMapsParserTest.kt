@@ -21,6 +21,21 @@ class GoogleMapsParserTest {
     }
 
     @Test
+    fun parseRealVietnameseUTurnPhrase() {
+        val step = GoogleMapsParser.parse(
+            RawMapNotification(
+                title = "150 m · Vòng ngược lại",
+                text = "Đến nơi lúc 7:58",
+                subText = ""
+            )
+        )
+        assertEquals(ManeuverType.U_TURN, step.maneuver)
+        assertEquals(150, step.distanceMeters)
+        assertEquals("Đến nơi lúc 7:58", step.etaText)
+        assertEquals("TEXT", step.source)
+    }
+
+    @Test
     fun parseVietnameseRoundaboutWithExit() {
         val step = GoogleMapsParser.parse(
             RawMapNotification(
@@ -45,6 +60,20 @@ class GoogleMapsParserTest {
         )
         assertEquals(ManeuverType.TURN_LEFT, step.maneuver)
         assertEquals(152, step.distanceMeters)
+    }
+
+    @Test
+    fun fallbackToIconHintWhenTextHasOnlyStreetName() {
+        val step = GoogleMapsParser.parse(
+            RawMapNotification(
+                title = "200 m",
+                text = "Đ. Mễ Trì",
+                iconHint = ManeuverType.TURN_LEFT
+            )
+        )
+        assertEquals(ManeuverType.TURN_LEFT, step.maneuver)
+        assertEquals(200, step.distanceMeters)
+        assertEquals("ICON_HINT", step.source)
     }
 
     @Test

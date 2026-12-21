@@ -10,8 +10,10 @@ object GoogleMapsParser {
     private val M_REGEX = Regex("""(\d+)\s*m\b""", RegexOption.IGNORE_CASE)
     private val FT_REGEX = Regex("""(\d+)\s*ft\b""", RegexOption.IGNORE_CASE)
     private val EXIT_REGEX = Regex("""(?:loi ra thu|exit)\s*(\d+)""", RegexOption.IGNORE_CASE)
+    private val LEADING_DIST_REGEX = Regex("""^\d+(?:[.,]\d+)?\s*(?:m|km|ft)\s*[·\-•:,]?\s*""", RegexOption.IGNORE_CASE)
+    private val ARRIVAL_LINE_REGEX = Regex("""(?:đến nơi lúc|arriving at|eta)\s*[^\n]*""", RegexOption.IGNORE_CASE)
     private val LEADING_ACTION_REGEX = Regex(
-        """^(?:rẽ\s+(?:phải|trái)|chếch\s+(?:sang\s+)?(?:phải|trái)|đi\s+thẳng|turn\s+(?:right|left)|slight\s+(?:right|left)|keep\s+(?:right|left)|head\s+\w+|at the roundabout,?\s*take\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+exit|tại\s+vòng\s+xuyến,?\s*đi\s+theo\s+lối\s+ra\s+thứ\s+\d+)\s*(?:vào|theo|onto|toward|on|tại)?\s*""",
+        """^(?:rẽ\s+(?:phải|trái)|sang\s+(?:phải|trái)|chếch\s+(?:sang\s+)?(?:phải|trái)|giữ\s+bên\s+(?:phải|trái)|đi\s+làn\s+(?:phải|trái)|đi\s+thẳng|tiếp\s+tục|chạy\s+thẳng|vòng\s+ngược\s+lại|quay\s+đầu|turn\s+(?:right|left)|slight\s+(?:right|left)|keep\s+(?:right|left)|head\s+\w+|continue\s+\w+|at the roundabout,?\s*take\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+exit|tại\s+vòng\s+xuyến,?\s*đi\s+theo\s+lối\s+ra\s+thứ\s+\d+)\s*(?:vào|theo|onto|toward|on|tại)?\s*""",
         RegexOption.IGNORE_CASE
     )
 
@@ -19,7 +21,7 @@ object GoogleMapsParser {
         val title = raw.title.trim()
         val body = raw.text.trim().ifEmpty { raw.bigText.trim() }
         val sub = raw.subText.trim()
-        val combinedAscii = stripVietnamese("$title $body".lowercase(Locale.ROOT))
+        val combinedAscii = stripVietnamese("$title $body ${raw.bigText}".lowercase(Locale.ROOT))
 
         var maneuver = ManeuverType.UNKNOWN
         var source = "FALLBACK"
@@ -36,38 +38,38 @@ object GoogleMapsParser {
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("vong xuyen", "roundabout") -> {
+            combinedAscii.containsAny("vong nguoc lai", "quay dau", "u-turn", "u turn") -> {
+                maneuver = ManeuverType.U_TURN
+                source = "TEXT"
+            }
+
+            combinedAscii.containsAny("vong xuyen", "bung binh", "roundabout", "loi ra thu") -> {
                 maneuver = ManeuverType.ROUNDABOUT
                 source = "TEXT"
                 roundaboutExit = EXIT_REGEX.find(combinedAscii)?.groupValues?.getOrNull(1)?.toIntOrNull()
             }
 
-            combinedAscii.containsAny("quay dau", "u-turn", "u turn") -> {
-                maneuver = ManeuverType.U_TURN
-                source = "TEXT"
-            }
-
-            combinedAscii.containsAny("chech sang phai", "chech phai", "slight right", "keep right") -> {
+            combinedAscii.containsAny("chech sang phai", "chech phai", "giu ben phai", "di lan phai", "slight right", "keep right") -> {
                 maneuver = ManeuverType.SLIGHT_RIGHT
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("chech sang trai", "chech trai", "slight left", "keep left") -> {
+            combinedAscii.containsAny("chech sang trai", "chech trai", "giu ben trai", "di lan trai", "slight left", "keep left") -> {
                 maneuver = ManeuverType.SLIGHT_LEFT
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("re phai", "turn right") -> {
+            combinedAscii.containsAny("re phai", "sang phai", "ben phai", "turn right") -> {
                 maneuver = ManeuverType.TURN_RIGHT
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("re trai", "turn left") -> {
+            combinedAscii.containsAny("re trai", "sang trai", "ben trai", "turn left") -> {
                 maneuver = ManeuverType.TURN_LEFT
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("di thang", "continue straight", "head ") -> {
+            combinedAscii.containsAny("di thang", "chay thang", "tiep tuc", "di ve huong", "continue straight", "head ") -> {
                 maneuver = ManeuverType.STRAIGHT
                 source = "TEXT"
             }
@@ -83,15 +85,28 @@ object GoogleMapsParser {
             source = "ICON_HINT"
         }
 
-        val distanceMeters = parseDistanceMeters(title) ?: parseDistanceMeters(body)
-        val rawStreet = body.ifEmpty { title }.ifEmpty { "Lộ trình hiện tại" }
-        val cleanedStreet = shortenStreetName(rawStreet.replace(LEADING_ACTION_REGEX, "").trim().ifEmpty { rawStreet })
+        // Check all fields so we never miss distance when Google Maps places it inside subText/bigText
+        val distanceMeters = parseDistanceMeters(title)
+            ?: parseDistanceMeters(body)
+            ?: parseDistanceMeters(raw.bigText)
+            ?: parseDistanceMeters(sub)
+
+        val arrivalLine = ARRIVAL_LINE_REGEX.find("$body\n${raw.bigText}\n$sub")?.value?.trim().orEmpty()
+        val resolvedEta = sub.ifEmpty { arrivalLine }.ifEmpty { "Đang cập nhật" }
+
+        val rawStreetCandidate = body.ifEmpty { title }.ifEmpty { "Lộ trình hiện tại" }
+        val streetNoEta = rawStreetCandidate.replace(ARRIVAL_LINE_REGEX, "").trim()
+        val streetNoDist = streetNoEta.replace(LEADING_DIST_REGEX, "").trim()
+        val streetNoAction = streetNoDist.replace(LEADING_ACTION_REGEX, "").trim()
+        val cleanedStreet = shortenStreetName(
+            streetNoAction.ifEmpty { streetNoDist }.ifEmpty { streetNoEta }.ifEmpty { rawStreetCandidate }
+        )
 
         return ParsedNavigationStep(
             maneuver = maneuver,
             distanceMeters = distanceMeters,
             streetName = cleanedStreet,
-            etaText = sub.ifEmpty { "Đang cập nhật" },
+            etaText = resolvedEta,
             source = source,
             roundaboutExit = roundaboutExit
         )

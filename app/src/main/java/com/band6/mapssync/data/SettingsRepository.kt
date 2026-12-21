@@ -72,10 +72,10 @@ object SettingsRepository {
         }
 
         val displayStyle = when (sp.getString(KEY_DISPLAY_STYLE, null)) {
-            "MAP_ARROW_BIG", "CLEAN" -> DisplayStyle.MAP_ARROW_BIG
-            "UNICODE_BOLD", "UNICODE" -> DisplayStyle.UNICODE_BOLD
+            "SIMPLE_CLEAR", "MAP_ARROW_BIG", "UNICODE_BOLD", "CLEAN", "UNICODE" -> DisplayStyle.SIMPLE_CLEAR
+            "ULTRA_SHORT" -> DisplayStyle.ULTRA_SHORT
             "COMPACT_ASCII" -> DisplayStyle.COMPACT_ASCII
-            else -> DisplayStyle.MAP_ARROW_BIG
+            else -> DisplayStyle.SIMPLE_CLEAR
         }
 
         val companionApp = sp.getString(KEY_COMPANION_APP, null)

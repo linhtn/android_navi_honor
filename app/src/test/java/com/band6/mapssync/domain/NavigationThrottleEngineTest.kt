@@ -22,11 +22,12 @@ class NavigationThrottleEngineTest {
     }
 
     @Test
-    fun filterSpamWithinSameThresholdBucket() {
+    fun filterWhenStoppedAtSameDistanceAndAllowWhenCrossingThreshold() {
         val engine = NavigationThrottleEngine()
         val step200 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 200, "Nguyễn Trãi", "8p", "TEXT")
+        val step200Again = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 200, "Nguyễn Trãi", "8p", "TEXT")
         val step185 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 185, "Nguyễn Trãi", "8p", "TEXT")
-        val step100 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 100, "Nguyễn Trãi", "7p", "TEXT")
+        val step150 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 150, "Nguyễn Trãi", "7p", "TEXT")
 
         assertEquals(
             ThrottleAction.ALLOW,
@@ -34,16 +35,36 @@ class NavigationThrottleEngineTest {
         )
         engine.markDispatched(step200, settings, nowMs = 1_000L)
 
-        // 185m is still in the 200m bucket -> filtered
+        // Same distance (stopped at red light) -> always filtered
+        assertEquals(
+            ThrottleAction.FILTERED,
+            engine.evaluate(step200Again, settings, true, false, true, nowMs = 20_000L).action
+        )
+
+        // Small drop inside same 200m bucket before 12s -> filtered
         assertEquals(
             ThrottleAction.FILTERED,
             engine.evaluate(step185, settings, true, false, true, nowMs = 5_000L).action
         )
 
-        // 100m crosses into the next bucket after cooldown -> allowed
+        // 150m crosses into the new 150m bucket after cooldown -> allowed
         assertEquals(
             ThrottleAction.ALLOW,
-            engine.evaluate(step100, settings, true, false, true, nowMs = 5_000L).action
+            engine.evaluate(step150, settings, true, false, true, nowMs = 5_000L).action
+        )
+    }
+
+    @Test
+    fun remindWhenActivelyMovingCloserAfterTwelveSeconds() {
+        val engine = NavigationThrottleEngine()
+        val step150 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 150, "Mễ Trì", "5p", "TEXT")
+        val step120 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 120, "Mễ Trì", "5p", "TEXT")
+
+        engine.markDispatched(step150, settings, nowMs = 1_000L)
+        // After 13s and moving closer (150m -> 120m) inside approach zone -> allowed to wake Band 6
+        assertEquals(
+            ThrottleAction.ALLOW,
+            engine.evaluate(step120, settings, true, false, true, nowMs = 14_000L).action
         )
     }
 

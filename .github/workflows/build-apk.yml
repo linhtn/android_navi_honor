@@ -51,14 +51,14 @@ jobs:
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
           gradle assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.3.apk
-          ls -lh Band6MapsSync-v1.0.3.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.4.apk
+          ls -lh Band6MapsSync-v1.0.4.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6MapsSync-v1.0.3-zip-archive
-          path: Band6MapsSync-v1.0.3.apk
+          name: Band6MapsSync-v1.0.4-zip-archive
+          path: Band6MapsSync-v1.0.4.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.3 >/dev/null 2>&1; then
-            gh release upload v1.0.3 Band6MapsSync-v1.0.3.apk --clobber
+          if gh release view v1.0.4 >/dev/null 2>&1; then
+            gh release upload v1.0.4 Band6MapsSync-v1.0.4.apk --clobber
           else
-            gh release create v1.0.3 Band6MapsSync-v1.0.3.apk \
-              --title "Band6 Maps Sync v1.0.3 (Big Map Arrows)" \
-              --notes "Thiết kế lại riêng theo ảnh thật HONOR Band 6: Title ≤10 ký tự không cắt ..., sơ đồ mũi tên rẽ lớn trong Body, icon mũi tên kiểu Google Maps trên điện thoại, nút Test bộ mũi tên (5s)."
+            gh release create v1.0.4 Band6MapsSync-v1.0.4.apk \
+              --title "Band6 Maps Sync v1.0.4 (Clear UI + VN Parser)" \
+              --notes "Bỏ ký tự vỡ font ◄━━━┓, phân rõ CHUẨN BỊ / RẼ NGAY!, đọc chuẩn 'Vòng ngược lại' + fallback largeIcon mũi tên, báo liên tục hơn khi tiến gần (300/200/150/100/50/30m + nhắc mỗi 12s khi xe còn chạy)."
           fi

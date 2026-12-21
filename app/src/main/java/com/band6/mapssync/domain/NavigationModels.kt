@@ -15,8 +15,8 @@ enum class ManeuverType {
 }
 
 enum class DisplayStyle(val label: String, val subtitle: String) {
-    MAP_ARROW_BIG("Mũi tên lớn (Map)", "Sơ đồ rẽ to + tiêu đề ngắn"),
-    UNICODE_BOLD("Mũi tên →→→", "An toàn theo font Band 6"),
+    SIMPLE_CLEAR("Rõ ràng (Khuyên dùng)", "CHUẨN BỊ / RẼ NGAY + tên đường"),
+    ULTRA_SHORT("Siêu ngắn 2 dòng", "Liếc nhanh khi chạy nhanh"),
     COMPACT_ASCII("ASCII >>>", "Thuần ASCII mọi firmware")
 }
 
@@ -47,7 +47,7 @@ data class ThresholdItem(
 
 data class BridgeSettings(
     val thresholds: List<ThresholdItem> = defaultThresholds(),
-    val displayStyle: DisplayStyle = DisplayStyle.MAP_ARROW_BIG,
+    val displayStyle: DisplayStyle = DisplayStyle.SIMPLE_CLEAR,
     val stripDiacritics: Boolean = false,
     val minCooldownSeconds: Int = 3,
     val autoDismissPhoneNotification: Boolean = false,
@@ -61,11 +61,12 @@ data class BridgeSettings(
 
     companion object {
         fun defaultThresholds(): List<ThresholdItem> = listOf(
-            ThresholdItem(500, true),
+            ThresholdItem(300, true),
             ThresholdItem(200, true),
+            ThresholdItem(150, true),
             ThresholdItem(100, true),
             ThresholdItem(50, true),
-            ThresholdItem(20, true)
+            ThresholdItem(30, true)
         )
     }
 }

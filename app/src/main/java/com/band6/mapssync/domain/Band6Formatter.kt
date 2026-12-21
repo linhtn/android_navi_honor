@@ -16,7 +16,7 @@ object Band6Formatter {
         val isUrgent = step.distanceMeters != null && step.distanceMeters <= 50 &&
             step.maneuver != ManeuverType.ARRIVE && step.maneuver != ManeuverType.OFF_ROUTE
 
-        // CRITICAL: Real HONOR Band 6 title fits only ~10-11 characters before truncating with "..."
+        // HONOR Band 6 title fits ~10-11 characters before truncating with "..."
         val baseTitle = buildShortUncutTitle(
             maneuver = step.maneuver,
             distanceMeters = step.distanceMeters,
@@ -24,34 +24,29 @@ object Band6Formatter {
             isUrgent = isUrgent
         )
 
-        val footerEta = if (step.maneuver == ManeuverType.ARRIVE || etaShort.isBlank() || etaShort == "Đang cập nhật") {
-            ""
-        } else {
-            "\n$etaShort"
-        }
+        val etaLine = if (
+            step.maneuver == ManeuverType.ARRIVE ||
+            etaShort.isBlank() ||
+            etaShort == "Đang cập nhật"
+        ) "" else "\n$etaShort"
 
+        // Only use ← → ↑ ↩ arrows which are proven sharp on real HONOR Band 6 firmware
         val baseBody = when (settings.displayStyle) {
-            DisplayStyle.MAP_ARROW_BIG -> when (step.maneuver) {
-                ManeuverType.OFF_ROUTE -> "ĐI SAI ĐƯỜNG\nĐang tìm đường\nmới..."
-                ManeuverType.ARRIVE -> "BẠN ĐÃ ĐẾN NƠI\n$shortStreet"
-                else -> buildString {
-                    appendLine(bigDirectionHeader(step.maneuver, step.roundaboutExit))
-                    appendLine(bigBoxArrowDiagram(step.maneuver, step.roundaboutExit))
-                    append(shortStreet)
-                    append(footerEta)
-                }
-            }
+            DisplayStyle.SIMPLE_CLEAR -> buildSimpleClearBody(step, shortStreet, etaLine)
 
-            DisplayStyle.UNICODE_BOLD -> when (step.maneuver) {
-                ManeuverType.OFF_ROUTE -> "!!! ĐI SAI ĐƯỜNG\nĐang tìm đường mới"
-                ManeuverType.ARRIVE -> "✓ BẠN ĐÃ ĐẾN NƠI\n$shortStreet"
-                else -> "${unicodeBoldHeader(step.maneuver, step.roundaboutExit)}\n$shortStreet$footerEta"
+            DisplayStyle.ULTRA_SHORT -> when (step.maneuver) {
+                ManeuverType.OFF_ROUTE -> "ĐI SAI ĐƯỜNG\nTìm đường mới"
+                ManeuverType.ARRIVE -> "ĐÃ ĐẾN NƠI\n$shortStreet"
+                else -> "${ultraShortHeader(step.maneuver, step.roundaboutExit)}\n$shortStreet"
             }
 
             DisplayStyle.COMPACT_ASCII -> when (step.maneuver) {
                 ManeuverType.OFF_ROUTE -> "(!) SAI DUONG\nDang tim duong moi"
                 ManeuverType.ARRIVE -> "[OK] DA DEN NOI\n$shortStreet"
-                else -> "${asciiBoldHeader(step.maneuver, step.roundaboutExit)}\n$shortStreet$footerEta"
+                else -> {
+                    val stage = stagePrefixAscii(step.distanceMeters, step.maneuver)
+                    "${asciiHeader(step.maneuver, step.roundaboutExit, stage)}\n$shortStreet$etaLine"
+                }
             }
         }
 
@@ -82,8 +77,51 @@ object Band6Formatter {
         )
     }
 
+    private fun buildSimpleClearBody(
+        step: ParsedNavigationStep,
+        shortStreet: String,
+        etaLine: String
+    ): String {
+        val m = step.maneuver
+        val d = step.distanceMeters
+        val exit = step.roundaboutExit
+
+        if (m == ManeuverType.OFF_ROUTE) return "ĐI SAI ĐƯỜNG\nTìm đường mới..."
+        if (m == ManeuverType.ARRIVE) return "ĐÃ ĐẾN NƠI\n$shortStreet"
+
+        return when {
+            // Stage 3: <= 50m -> Turn RIGHT NOW (2 lines, super crisp, zero clutter)
+            d != null && d <= 50 -> when (m) {
+                ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT -> "RẼ NGAY! →→→\n$shortStreet"
+                ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT -> "←←← RẼ NGAY!\n$shortStreet"
+                ManeuverType.U_TURN -> "↩ QUAY NGAY!\n$shortStreet"
+                ManeuverType.ROUNDABOUT -> "→ RA VX L${exit ?: 2}!\n$shortStreet"
+                else -> "↑ ĐI THẲNG\n$shortStreet"
+            }
+
+            // Stage 2: 51m - 250m -> PREPARE to turn (short lines <= 12 chars so nothing wraps awkwardly)
+            d != null && d <= 250 -> when (m) {
+                ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT -> "CHUẨN BỊ →→\nRẼ PHẢI\n$shortStreet$etaLine"
+                ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT -> "←← CHUẨN BỊ\nRẼ TRÁI\n$shortStreet$etaLine"
+                ManeuverType.U_TURN -> "↩ CHUẨN BỊ\nQUAY ĐẦU\n$shortStreet$etaLine"
+                ManeuverType.ROUNDABOUT -> "CHUẨN BỊ VX\nLỐI RA ${exit ?: 2}\n$shortStreet$etaLine"
+                else -> "↑↑ ĐI THẲNG\n$shortStreet$etaLine"
+            }
+
+            // Stage 1: > 250m or unknown distance -> early heads-up
+            else -> when (m) {
+                ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT -> "→→ RẼ PHẢI\n$shortStreet$etaLine"
+                ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT -> "←← RẼ TRÁI\n$shortStreet$etaLine"
+                ManeuverType.U_TURN -> "↩ QUAY ĐẦU\n$shortStreet$etaLine"
+                ManeuverType.ROUNDABOUT -> "→ VX LỐI ${exit ?: 2}\n$shortStreet$etaLine"
+                ManeuverType.STRAIGHT, ManeuverType.START -> "↑↑ ĐI THẲNG\n$shortStreet$etaLine"
+                else -> "↑ TIẾP TỤC\n$shortStreet$etaLine"
+            }
+        }
+    }
+
     /**
-     * Always keep title <= 10 characters so HONOR Band 6 NEVER cuts off Left/Right with "...".
+     * Always keep title <= 10 characters so HONOR Band 6 NEVER truncates Left/Right with "...".
      */
     private fun buildShortUncutTitle(
         maneuver: ManeuverType,
@@ -114,44 +152,29 @@ object Band6Formatter {
         return if (candidate.length <= 10) candidate else "${distCompact.take(5)} $shortDir".take(10).trim()
     }
 
-    private fun bigDirectionHeader(maneuver: ManeuverType, exit: Int?): String = when (maneuver) {
-        ManeuverType.TURN_RIGHT -> "RẼ PHẢI →→→"
-        ManeuverType.SLIGHT_RIGHT -> "CHẾCH PHẢI →"
-        ManeuverType.TURN_LEFT -> "←←← RẼ TRÁI"
-        ManeuverType.SLIGHT_LEFT -> "← CHẾCH TRÁI"
-        ManeuverType.STRAIGHT, ManeuverType.START -> "↑↑↑ ĐI THẲNG"
+    private fun ultraShortHeader(maneuver: ManeuverType, exit: Int?): String = when (maneuver) {
+        ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT -> "→→ RẼ PHẢI"
+        ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT -> "←← RẼ TRÁI"
         ManeuverType.U_TURN -> "↩ QUAY ĐẦU"
-        ManeuverType.ROUNDABOUT -> if (exit != null) "VÒNG XUYẾN L$exit" else "VÒNG XUYẾN"
-        else -> "CHỈ DẪN"
+        ManeuverType.ROUNDABOUT -> "→ VX L${exit ?: 2}"
+        ManeuverType.STRAIGHT, ManeuverType.START -> "↑ ĐI THẲNG"
+        else -> "↑ TIẾP TỤC"
     }
 
-    private fun bigBoxArrowDiagram(maneuver: ManeuverType, exit: Int?): String = when (maneuver) {
-        ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT -> "   ┏━━━►\n   ┃\n   ┃"
-        ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT -> "◄━━━┓\n    ┃\n    ┃"
-        ManeuverType.STRAIGHT, ManeuverType.START -> "    ▲\n    ┃\n    ┃"
-        ManeuverType.ROUNDABOUT -> "  ╭──► ${exit ?: 2}\n  ( O )\n    ┃"
-        ManeuverType.U_TURN -> "  ┏━━┓\n  ▼  ┃\n     ┃"
-        else -> "    ▲\n    ┃"
+    private fun stagePrefixAscii(distanceMeters: Int?, maneuver: ManeuverType): String = when {
+        maneuver == ManeuverType.STRAIGHT || maneuver == ManeuverType.START -> ""
+        distanceMeters != null && distanceMeters <= 50 -> "NGAY! "
+        distanceMeters != null && distanceMeters <= 250 -> "CB "
+        else -> ""
     }
 
-    private fun unicodeBoldHeader(maneuver: ManeuverType, exit: Int?): String = when (maneuver) {
-        ManeuverType.TURN_RIGHT -> "→→→ RẼ PHẢI"
-        ManeuverType.SLIGHT_RIGHT -> "→→ CHẾCH PHẢI"
-        ManeuverType.TURN_LEFT -> "←←← RẼ TRÁI"
-        ManeuverType.SLIGHT_LEFT -> "←← CHẾCH TRÁI"
-        ManeuverType.STRAIGHT, ManeuverType.START -> "↑↑↑ ĐI THẲNG"
-        ManeuverType.U_TURN -> "↩↩ QUAY ĐẦU"
-        ManeuverType.ROUNDABOUT -> if (exit != null) "→ VÒNG XUYẾN L$exit" else "→ VÒNG XUYẾN"
-        else -> "→ CHỈ DẪN"
-    }
-
-    private fun asciiBoldHeader(maneuver: ManeuverType, exit: Int?): String = when (maneuver) {
-        ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT -> ">>> RE PHAI"
-        ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT -> "<<< RE TRAI"
+    private fun asciiHeader(maneuver: ManeuverType, exit: Int?, stage: String): String = when (maneuver) {
+        ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT -> ">>> ${stage}RE PHAI"
+        ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT -> "<<< ${stage}RE TRAI"
         ManeuverType.STRAIGHT, ManeuverType.START -> "^^^ DI THANG"
-        ManeuverType.U_TURN -> "<<U QUAY DAU"
-        ManeuverType.ROUNDABOUT -> if (exit != null) "(O) VONG XUYEN L$exit" else "(O) VONG XUYEN"
-        else -> ">> CHI DAN"
+        ManeuverType.U_TURN -> "<<U ${stage}QUAY DAU"
+        ManeuverType.ROUNDABOUT -> "(O) ${stage}VX L${exit ?: 2}"
+        else -> ">> TIEP TUC"
     }
 
     private fun maneuverLabel(maneuver: ManeuverType, exit: Int?): String = when (maneuver) {
@@ -181,6 +204,7 @@ object Band6Formatter {
 
     private fun compactEta(rawEta: String): String =
         rawEta.replace(Regex("""\s*phút\s*""", RegexOption.IGNORE_CASE), "p")
+            .replace(Regex("""Đến nơi lúc\s*""", RegexOption.IGNORE_CASE), "Tới ")
             .replace(Regex("""\s*·\s*"""), " · ")
             .replace(Regex("""\s*km\b""", RegexOption.IGNORE_CASE), "km")
             .trim()
@@ -192,7 +216,7 @@ object Band6Formatter {
             maneuver == ManeuverType.STRAIGHT || maneuver == ManeuverType.ROUNDABOUT || maneuver == ManeuverType.START ->
                 UrgencyLevel.INFO to ""
             distanceMeters != null && distanceMeters <= 50 -> UrgencyLevel.URGENT to "RẼ NGAY"
-            distanceMeters != null && distanceMeters <= 150 -> UrgencyLevel.PREPARING to "CHUẨN BỊ"
+            distanceMeters != null && distanceMeters <= 250 -> UrgencyLevel.PREPARING to "CHUẨN BỊ"
             else -> UrgencyLevel.NORMAL to ""
         }
 
@@ -200,10 +224,11 @@ object Band6Formatter {
         when {
             maneuver == ManeuverType.ARRIVE || maneuver == ManeuverType.OFF_ROUTE -> 100
             distanceMeters == null -> 25
-            distanceMeters >= 500 -> 18
-            distanceMeters >= 200 -> 42
-            distanceMeters >= 100 -> 68
-            distanceMeters >= 50 -> 85
+            distanceMeters >= 300 -> 20
+            distanceMeters >= 200 -> 40
+            distanceMeters >= 150 -> 58
+            distanceMeters >= 100 -> 72
+            distanceMeters >= 50 -> 86
             else -> 96
         }
 }
