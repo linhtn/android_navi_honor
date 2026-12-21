@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.band6.gnav.data.SettingsRepository
+import com.band6.gnav.domain.AlertPacing
 import com.band6.gnav.domain.CompanionApp
 import com.band6.gnav.domain.DisplayStyle
 import com.band6.gnav.domain.GNavSettings
@@ -166,11 +167,20 @@ fun SettingsScreen(
                         )
                     }
                 }
-                ToggleRow(
-                    title = "Báo liên tục khi tiến gần ngã rẽ",
-                    subtitle = "BẬT: đếm lùi mượt 300→200→150→100→80→60→40→25m",
-                    checked = settings.continuousMode,
-                    onCheckedChange = { v -> SettingsRepository.updateSettings { it.copy(continuousMode = v) } }
+                Text("Tần suất báo lên Band 6", color = TextMuted, fontSize = 12.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AlertPacing.entries.forEach { pacing ->
+                        FilterChip(
+                            selected = settings.alertPacing == pacing,
+                            onClick = { SettingsRepository.updateSettings { it.copy(alertPacing = pacing) } },
+                            label = { Text(pacing.label) }
+                        )
+                    }
+                }
+                Text(
+                    text = settings.alertPacing.subtitle,
+                    color = TextMuted,
+                    fontSize = 11.5.sp
                 )
                 ToggleRow(
                     title = "Tự động bỏ dấu tiếng Việt",

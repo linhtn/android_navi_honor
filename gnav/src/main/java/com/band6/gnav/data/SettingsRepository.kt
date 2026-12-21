@@ -2,6 +2,7 @@ package com.band6.gnav.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.band6.gnav.domain.AlertPacing
 import com.band6.gnav.domain.CompanionApp
 import com.band6.gnav.domain.DisplayStyle
 import com.band6.gnav.domain.GNavSettings
@@ -21,9 +22,8 @@ object SettingsRepository {
     private const val KEY_MAP_THEME = "map_theme"
     private const val KEY_TRAVEL_MODE = "travel_mode"
     private const val KEY_DISPLAY_STYLE = "display_style"
-    private const val KEY_CONTINUOUS_MODE = "continuous_mode"
+    private const val KEY_ALERT_PACING = "alert_pacing"
     private const val KEY_COOLDOWN_SEC = "cooldown_sec"
-    private const val KEY_MILESTONES = "milestones"
     private const val KEY_STRIP_DIACRITICS = "strip_diacritics"
     private const val KEY_AUTO_DISMISS = "auto_dismiss"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
@@ -55,9 +55,8 @@ object SettingsRepository {
             putString(KEY_MAP_THEME, next.mapTheme.name)
             putString(KEY_TRAVEL_MODE, next.travelMode.name)
             putString(KEY_DISPLAY_STYLE, next.displayStyle.name)
-            putBoolean(KEY_CONTINUOUS_MODE, next.continuousMode)
+            putString(KEY_ALERT_PACING, next.alertPacing.name)
             putInt(KEY_COOLDOWN_SEC, next.cooldownSeconds.coerceIn(2, 20))
-            putString(KEY_MILESTONES, next.milestonesMeters.joinToString(","))
             putBoolean(KEY_STRIP_DIACRITICS, next.stripDiacritics)
             putBoolean(KEY_AUTO_DISMISS, next.autoDismissOnPhone)
             putBoolean(KEY_KEEP_SCREEN_ON, next.keepScreenOn)
@@ -133,20 +132,15 @@ object SettingsRepository {
             ?.let { runCatching { DisplayStyle.valueOf(it) }.getOrNull() } ?: DisplayStyle.SIMPLE_CLEAR
         val companionApp = sp.getString(KEY_COMPANION_APP, null)
             ?.let { runCatching { CompanionApp.valueOf(it) }.getOrNull() } ?: CompanionApp.HUAWEI_HEALTH
-        val milestones = sp.getString(KEY_MILESTONES, null)
-            ?.split(",")
-            ?.mapNotNull { it.trim().toIntOrNull() }
-            ?.filter { it in 10..2000 }
-            ?.ifEmpty { null }
-            ?: listOf(300, 200, 100, 50, 25)
+        val alertPacing = sp.getString(KEY_ALERT_PACING, null)
+            ?.let { runCatching { AlertPacing.valueOf(it) }.getOrNull() } ?: AlertPacing.BALANCED
 
         return GNavSettings(
             mapTheme = mapTheme,
             travelMode = travelMode,
             displayStyle = displayStyle,
-            continuousMode = sp.getBoolean(KEY_CONTINUOUS_MODE, true),
-            cooldownSeconds = sp.getInt(KEY_COOLDOWN_SEC, 4).coerceIn(2, 20),
-            milestonesMeters = milestones,
+            alertPacing = alertPacing,
+            cooldownSeconds = sp.getInt(KEY_COOLDOWN_SEC, 6).coerceIn(2, 20),
             stripDiacritics = sp.getBoolean(KEY_STRIP_DIACRITICS, false),
             autoDismissOnPhone = sp.getBoolean(KEY_AUTO_DISMISS, false),
             keepScreenOn = sp.getBoolean(KEY_KEEP_SCREEN_ON, true),

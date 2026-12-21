@@ -55,6 +55,17 @@ enum class CompanionApp(val displayName: String) {
     HONOR_HEALTH("Honor Health")
 }
 
+enum class AlertPacing(
+    val label: String,
+    val subtitle: String,
+    val bucketsAsc: List<Int>,
+    val maxWakeRepeats: Int
+) {
+    MINIMAL("Ít báo (2 lần/rẽ)", "Chỉ báo 150m và 40m, không nhắc đèn đỏ", listOf(40, 150), 0),
+    BALANCED("Vừa đủ (3 lần/rẽ)", "Báo 200m → 90m → 35m (Khuyên dùng)", listOf(35, 90, 200), 0),
+    FREQUENT("Liên tục (5 lần/rẽ)", "Báo 300m → 180m → 100m → 60m → 30m", listOf(30, 60, 100, 180, 300), 1)
+}
+
 data class PlaceResult(
     val name: String,
     val subtitle: String,
@@ -108,18 +119,14 @@ data class GNavSettings(
     val mapTheme: MapTheme = MapTheme.LIGHT_VOYAGER,
     val travelMode: TravelMode = TravelMode.MOTORBIKE,
     val displayStyle: DisplayStyle = DisplayStyle.SIMPLE_CLEAR,
-    val continuousMode: Boolean = true,
-    val cooldownSeconds: Int = 4,
-    val milestonesMeters: List<Int> = listOf(300, 200, 100, 50, 25),
+    val alertPacing: AlertPacing = AlertPacing.BALANCED,
+    val cooldownSeconds: Int = 6,
     val stripDiacritics: Boolean = false,
     val autoDismissOnPhone: Boolean = false,
     val keepScreenOn: Boolean = true,
     val headingUp: Boolean = true,
     val companionApp: CompanionApp = CompanionApp.HUAWEI_HEALTH
-) {
-    val milestonesAsc: List<Int>
-        get() = milestonesMeters.sorted()
-}
+)
 
 data class AlertLogEntry(
     val id: Long,

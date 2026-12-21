@@ -30,49 +30,74 @@ class Band6FormatterAndDispatcherTest {
     }
 
     @Test
-    fun continuousDispatcherPushesStepsAndRespectsCooldown() {
+    fun balancedPacingAlertsOnlyAtCleanMilestonesAndNoRedLightRepeats() {
         val dispatcher = TurnAlertDispatcher()
-        val settings = GNavSettings(continuousMode = true, cooldownSeconds = 4)
+        val settings = GNavSettings(alertPacing = AlertPacing.BALANCED, cooldownSeconds = 6)
 
-        val d1 = dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 220, false, false, settings, nowMs = 0L)
-        assertTrue(d1.shouldPush)
+        // New upcoming turn at 220m (bucket 200) -> allowed
+        assertTrue(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 220, false, false, settings, nowMs = 0L).shouldPush)
         dispatcher.markDispatched(1, 220, false, false, settings, nowMs = 0L)
 
-        // Within cooldown -> filtered
-        val d2 = dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 195, false, false, settings, nowMs = 2_000L)
-        assertFalse(d2.shouldPush)
+        // Intermediate distance 140m (still bucket 200) -> skipped
+        assertFalse(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 140, false, false, settings, nowMs = 15_000L).shouldPush)
 
-        // After cooldown & crossed bucket -> allowed
-        val d3 = dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 195, false, false, settings, nowMs = 5_000L)
-        assertTrue(d3.shouldPush)
-        dispatcher.markDispatched(1, 195, false, false, settings, nowMs = 5_000L)
+        // Crossed 90m bucket within cooldown -> blocked
+        assertFalse(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 85, false, false, settings, nowMs = 3_000L).shouldPush)
 
-        // Same distance wake-up after 8s inside <=150m
-        val d4 = dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 120, false, false, settings, nowMs = 10_000L)
-        assertTrue(d4.shouldPush)
-        dispatcher.markDispatched(1, 120, false, false, settings, nowMs = 10_000L)
+        // Crossed 90m bucket after cooldown -> allowed
+        assertTrue(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 85, false, false, settings, nowMs = 7_000L).shouldPush)
+        dispatcher.markDispatched(1, 85, false, false, settings, nowMs = 7_000L)
 
-        val d5 = dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 118, false, false, settings, nowMs = 19_000L)
-        assertTrue(d5.shouldPush)
+        // Red light wait at 82m (even after 20s) -> zero wake repeats in BALANCED
+        assertFalse(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 82, false, false, settings, nowMs = 27_000L).shouldPush)
+
+        // Intermediate 65m -> skipped
+        assertFalse(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 65, false, false, settings, nowMs = 30_000L).shouldPush)
+
+        // Crossed 35m bucket -> allowed
+        assertTrue(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 30, false, false, settings, nowMs = 35_000L).shouldPush)
     }
 
     @Test
-    fun milestoneModeSkipsNonMilestoneDistances() {
+    fun minimalPacingSkips90mAndAlertsOnlyAt150mAnd40m() {
         val dispatcher = TurnAlertDispatcher()
-        val settings = GNavSettings(
-            continuousMode = false,
-            cooldownSeconds = 3,
-            milestonesMeters = listOf(300, 100, 50)
-        )
+        val settings = GNavSettings(alertPacing = AlertPacing.MINIMAL, cooldownSeconds = 6)
 
-        val d1 = dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 280, false, false, settings, nowMs = 0L)
-        assertTrue(d1.shouldPush)
-        dispatcher.markDispatched(1, 280, false, false, settings, nowMs = 0L)
+        assertTrue(dispatcher.evaluate(1, ManeuverType.TURN_LEFT, 160, false, false, settings, nowMs = 0L).shouldPush)
+        dispatcher.markDispatched(1, 160, false, false, settings, nowMs = 0L)
 
-        val d2 = dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 180, false, false, settings, nowMs = 10_000L)
-        assertFalse(d2.shouldPush)
+        // 90m stays inside 150m bucket -> skipped
+        assertFalse(dispatcher.evaluate(1, ManeuverType.TURN_LEFT, 90, false, false, settings, nowMs = 15_000L).shouldPush)
 
-        val d3 = dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 95, false, false, settings, nowMs = 15_000L)
-        assertTrue(d3.shouldPush)
+        // 35m crosses 40m bucket -> allowed
+        assertTrue(dispatcher.evaluate(1, ManeuverType.TURN_LEFT, 35, false, false, settings, nowMs = 25_000L).shouldPush)
+    }
+
+    @Test
+    fun straightManeuverAlertsOnlyOncePerStep() {
+        val dispatcher = TurnAlertDispatcher()
+        val settings = GNavSettings(alertPacing = AlertPacing.FREQUENT, cooldownSeconds = 4)
+
+        assertTrue(dispatcher.evaluate(1, ManeuverType.STRAIGHT, 600, false, false, settings, nowMs = 0L).shouldPush)
+        dispatcher.markDispatched(1, 600, false, false, settings, nowMs = 0L)
+
+        assertFalse(dispatcher.evaluate(1, ManeuverType.STRAIGHT, 300, false, false, settings, nowMs = 15_000L).shouldPush)
+        assertFalse(dispatcher.evaluate(1, ManeuverType.STRAIGHT, 100, false, false, settings, nowMs = 30_000L).shouldPush)
+    }
+
+    @Test
+    fun frequentPacingAllowsSingleWakeRepeatInside120m() {
+        val dispatcher = TurnAlertDispatcher()
+        val settings = GNavSettings(alertPacing = AlertPacing.FREQUENT, cooldownSeconds = 4)
+
+        assertTrue(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 95, false, false, settings, nowMs = 0L).shouldPush)
+        dispatcher.markDispatched(1, 95, false, false, settings, nowMs = 0L)
+
+        // After 10s at similar distance <= 120m -> 1st wake repeat allowed
+        assertTrue(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 92, false, false, settings, nowMs = 11_000L).shouldPush)
+        dispatcher.markDispatched(1, 92, false, false, settings, nowMs = 11_000L)
+
+        // 2nd wake repeat blocked (maxWakeRepeats = 1)
+        assertFalse(dispatcher.evaluate(1, ManeuverType.TURN_RIGHT, 90, false, false, settings, nowMs = 25_000L).shouldPush)
     }
 }
