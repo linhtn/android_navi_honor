@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Emerald compass badge circle -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M54,28L75,74L54,64L33,74Z" />
+    <!-- Cyan highlight right half -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,28L75,74L54,64Z" />
+    <!-- Center crisp dot -->
+    <path
+        android:fillColor="#0B1120"
+        android:pathData="M54,53m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+</vector>

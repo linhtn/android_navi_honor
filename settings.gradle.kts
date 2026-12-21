@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Band6MapsSync"
-include(":app")
+include(":app", ":gnav")

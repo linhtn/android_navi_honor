@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Band6 GNav</string>
+    <string name="channel_turn_alerts_name">Chỉ đường HONOR Band 6</string>
+    <string name="channel_turn_alerts_desc">Thông báo hướng rẽ ngắn gọn đẩy sang HONOR Band 6 qua Huawei/Honor Health</string>
+    <string name="channel_fg_service_name">Định vị chạy nền</string>
+    <string name="channel_fg_service_desc">Thông báo trạng thái GPS im lặng khi đang dẫn đường</string>
+</resources>

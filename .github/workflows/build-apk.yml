@@ -29,8 +29,8 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Run unit tests
-        run: gradle testDebugUnitTest --stacktrace
+      - name: Run unit tests (:app & :gnav)
+        run: gradle :app:testDebugUnitTest :gnav:testDebugUnitTest --stacktrace
 
       - name: Generate release keystore (v1/v2/v3 signing)
         run: |
@@ -41,24 +41,24 @@ jobs:
             -alias band6release \
             -storepass band6mapssync2026 \
             -keypass band6mapssync2026 \
-            -dname "CN=Band6 Maps Sync, OU=Personal, O=Band6Sync, L=HCMC, ST=VN, C=VN"
+            -dname "CN=Band6 GNav, OU=Personal, O=Band6Sync, L=HCMC, ST=VN, C=VN"
 
-      - name: Build Signed Release APK
+      - name: Build Signed Release APK (:gnav)
         env:
           RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
           RELEASE_STORE_PASSWORD: band6mapssync2026
           RELEASE_KEY_ALIAS: band6release
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
-          gradle assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.5.apk
-          ls -lh Band6MapsSync-v1.0.5.apk
+          gradle :gnav:assembleRelease --stacktrace
+          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.0.apk
+          ls -lh Band6GNav-v1.0.0.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6MapsSync-v1.0.5-zip-archive
-          path: Band6MapsSync-v1.0.5.apk
+          name: Band6GNav-v1.0.0-zip-archive
+          path: Band6GNav-v1.0.0.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.5 >/dev/null 2>&1; then
-            gh release upload v1.0.5 Band6MapsSync-v1.0.5.apk --clobber
+          if gh release view gnav-v1.0.0 >/dev/null 2>&1; then
+            gh release upload gnav-v1.0.0 Band6GNav-v1.0.0.apk --clobber
           else
-            gh release create v1.0.5 Band6MapsSync-v1.0.5.apk \
-              --title "Band6 Maps Sync v1.0.5 (Continuous Mode)" \
-              --notes "Mặc định bật Báo liên tục mọi thay đổi khoảng cách (cooldown 2s), nhắc sáng Band 6 tối đa 2 lần/8s khi đang tiến gần ≤250m, thêm fallback EXTRA_TITLE_BIG/tickerText/CATEGORY_NAVIGATION."
+            gh release create gnav-v1.0.0 Band6GNav-v1.0.0.apk \
+              --title "Band6 GNav v1.0.0 (Simple Map + Google Maps Share)" \
+              --notes "App mới độc lập kiểu G Navigation cho HONOR Band 6: bản đồ tối giản (OpenStreetMap/CartoDB), nhận link Chia sẻ từ Google Maps, tự dẫn đường GPS & chạy thử Demo, đẩy chỉ dẫn liên tục sang Band 6 qua Huawei/Honor Health. KHÔNG dùng quyền BIND_NOTIFICATION_LISTENER_SERVICE → cài APK thẳng trên OPPO không bị Play Protect chặn."
           fi
