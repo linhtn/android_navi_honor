@@ -33,24 +33,24 @@ class NavigationThrottleEngineTest {
         val step82 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 82, "Mễ Trì", "4p", "TEXT")
         val step30 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 30, "Mễ Trì", "4p", "TEXT")
 
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step220, balancedSettings, true, false, true, nowMs = 0L).action)
-        engine.markDispatched(step220, balancedSettings, nowMs = 0L)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step220, balancedSettings, true, false, true, nowMs = 1_000L).action)
+        engine.markDispatched(step220, balancedSettings, nowMs = 1_000L)
 
         // Intermediate 140m (still bucket 200) -> filtered
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step140, balancedSettings, true, false, true, nowMs = 10_000L).action)
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step140, balancedSettings, true, false, true, nowMs = 11_000L).action)
 
-        // Crossed 90m bucket within cooldown -> filtered
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step85, balancedSettings, true, false, true, nowMs = 3_000L).action)
+        // Crossed 90m bucket within cooldown (< 6s) -> filtered
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step85, balancedSettings, true, false, true, nowMs = 4_000L).action)
 
         // Crossed 90m bucket after cooldown -> allowed
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step85, balancedSettings, true, false, true, nowMs = 7_000L).action)
-        engine.markDispatched(step85, balancedSettings, nowMs = 7_000L)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step85, balancedSettings, true, false, true, nowMs = 8_000L).action)
+        engine.markDispatched(step85, balancedSettings, nowMs = 8_000L)
 
         // Waiting at red light in BALANCED -> no repeat
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step82, balancedSettings, true, false, true, nowMs = 25_000L).action)
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step82, balancedSettings, true, false, true, nowMs = 26_000L).action)
 
         // Crossed 35m bucket -> allowed
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step30, balancedSettings, true, false, true, nowMs = 30_000L).action)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step30, balancedSettings, true, false, true, nowMs = 31_000L).action)
     }
 
     @Test
