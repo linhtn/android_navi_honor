@@ -128,6 +128,9 @@ fun MapScreen(
                 if (!isNavigating) {
                     NavigationSessionManager.handleMapLongPress(context, latLng)
                 }
+            },
+            onRouteSelected = { idx ->
+                NavigationSessionManager.selectRouteIndex(idx)
             }
         )
 
@@ -622,6 +625,13 @@ private fun RoutePreviewSheet(
                     Text("Đang tính lộ trình (${travelMode.label})...", color = TextMuted, fontSize = 12.5.sp)
                 }
             } else if (session.candidateRoutes.isNotEmpty()) {
+                if (session.candidateRoutes.size > 1) {
+                    Text(
+                        text = "Có ${session.candidateRoutes.size} tuyến — chạm tuyến xanh trên bản đồ hoặc chọn bên dưới",
+                        color = TextMuted,
+                        fontSize = 11.sp
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -629,11 +639,36 @@ private fun RoutePreviewSheet(
                     session.candidateRoutes.forEachIndexed { idx, route ->
                         val km = String.format(Locale.US, "%.1f km", route.totalDistanceMeters / 1000.0)
                         val min = (route.totalDurationSeconds / 60.0).roundToInt().coerceAtLeast(1)
-                        FilterChip(
-                            selected = idx == session.selectedRouteIndex,
+                        val selected = idx == session.selectedRouteIndex
+                        Surface(
                             onClick = { onRouteSelected(idx) },
-                            label = { Text("Tuyến ${idx + 1} · $km · ${min}p", fontSize = 12.sp) }
-                        )
+                            color = if (selected) AccentEmerald.copy(alpha = 0.16f) else SurfaceElevated,
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) AccentEmerald else BorderSubtle
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Tuyến ${idx + 1} · $km · ${min}p",
+                                    color = if (selected) AccentEmerald else TextPrimary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "qua ${route.summary}",
+                                    color = TextMuted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
 

@@ -1,5 +1,6 @@
 package com.band6.gnav.domain
 
+import com.band6.gnav.data.OsrmRoutingClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -140,5 +141,37 @@ class ValhallaRouteParserTest {
         assertEquals("Đường Đinh Tiên Hoàng", progress.nextStep?.streetName)
         assertTrue("Expected ~104m remaining, got ${progress.distanceToNextManeuverMeters}", progress.distanceToNextManeuverMeters in 95..115)
         assertFalse(progress.arrived)
+    }
+
+    @Test
+    fun meaningfulAlternateFilterAcceptsDivergingRouteAndRejectsDuplicatesOrHugeDetours() {
+        val primary = NavRoute(
+            id = 0,
+            summary = "Đường A",
+            totalDistanceMeters = 3000.0,
+            totalDurationSeconds = 540.0,
+            geometry = listOf(
+                LatLng(21.0280, 105.8500),
+                LatLng(21.0280, 105.8600),
+                LatLng(21.0280, 105.8700)
+            ),
+            steps = emptyList()
+        )
+        val sameRoute = primary.copy(id = 1)
+        val divergingAlt = primary.copy(
+            id = 1,
+            summary = "Đường B",
+            totalDistanceMeters = 3400.0,
+            geometry = listOf(
+                LatLng(21.0280, 105.8500),
+                LatLng(21.0295, 105.8600), // ~167m north
+                LatLng(21.0280, 105.8700)
+            )
+        )
+        val hugeDetour = divergingAlt.copy(totalDistanceMeters = 4800.0) // > 1.45x
+
+        assertFalse(OsrmRoutingClient.isMeaningfulAlternate(primary, sameRoute))
+        assertTrue(OsrmRoutingClient.isMeaningfulAlternate(primary, divergingAlt))
+        assertFalse(OsrmRoutingClient.isMeaningfulAlternate(primary, hugeDetour))
     }
 }

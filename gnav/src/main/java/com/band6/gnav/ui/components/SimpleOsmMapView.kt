@@ -76,7 +76,8 @@ fun SimpleOsmMapView(
     navMode: NavMode,
     headingUp: Boolean,
     recenterSignal: Int,
-    onMapLongPress: (LatLng) -> Unit
+    onMapLongPress: (LatLng) -> Unit,
+    onRouteSelected: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -149,16 +150,33 @@ fun SimpleOsmMapView(
 
             val selectedRoute = routes.getOrNull(selectedRouteIndex) ?: routes.firstOrNull()
 
-            // Alternative routes (muted)
+            // Alternative routes (tappable cobalt blue with subtle dark halo)
             routes.forEachIndexed { idx, route ->
                 if (idx != selectedRouteIndex && route.geometry.size >= 2) {
-                    val altLine = Polyline(mv).apply {
-                        setPoints(route.geometry.map { GeoPoint(it.lat, it.lng) })
-                        outlinePaint.color = Color.parseColor("#64748B")
-                        outlinePaint.strokeWidth = 9f
+                    val altPoints = route.geometry.map { GeoPoint(it.lat, it.lng) }
+                    val altHalo = Polyline(mv).apply {
+                        setPoints(altPoints)
+                        outlinePaint.color = Color.parseColor("#0F172A")
+                        outlinePaint.strokeWidth = 15f
                         outlinePaint.isAntiAlias = true
+                        setOnClickListener { _, _, _ ->
+                            onRouteSelected(idx)
+                            true
+                        }
                     }
+                    val altLine = Polyline(mv).apply {
+                        setPoints(altPoints)
+                        outlinePaint.color = Color.argb(215, 59, 130, 246)
+                        outlinePaint.strokeWidth = 10f
+                        outlinePaint.isAntiAlias = true
+                        setOnClickListener { _, _, _ ->
+                            onRouteSelected(idx)
+                            true
+                        }
+                    }
+                    mv.overlays.add(altHalo)
                     mv.overlays.add(altLine)
+                    holder.altPolylines.add(altHalo)
                     holder.altPolylines.add(altLine)
                 }
             }

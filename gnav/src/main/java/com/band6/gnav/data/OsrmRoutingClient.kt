@@ -1,5 +1,6 @@
 package com.band6.gnav.data
 
+import com.band6.gnav.domain.GeoMath
 import com.band6.gnav.domain.LatLng
 import com.band6.gnav.domain.NavRoute
 import com.band6.gnav.domain.OsrmRouteParser
@@ -25,11 +26,33 @@ object OsrmRoutingClient {
     ): Result<List<NavRoute>> = withContext(Dispatchers.IO) {
         // 1. Primary: Valhalla (supports dedicated motor_scooter routing that avoids highways/elevated expressways)
         val valhallaAttempt = runCatching {
-            val payload = buildValhallaRequestBody(origin, dest, mode)
+            val payload = buildValhallaRequestBody(origin, dest, mode, alternatesCount = 2)
             val json = httpPostJson(VALHALLA_URL, payload)
-            val routes = ValhallaRouteParser.parseRoutes(json)
+            val routes = ValhallaRouteParser.parseRoutes(json).toMutableList()
             if (routes.isEmpty()) error("Valhalla không trả về lộ trình")
-            routes
+
+            // Valhalla often returns 0 built-in alternates on shorter urban trips (~2-4 km).
+            // Generate a real alternate by excluding the primary route midpoint.
+            val primary = routes[0]
+            if (routes.size == 1 && primary.geometry.size >= 6 && primary.totalDistanceMeters >= 500.0) {
+                val midpoint = primary.geometry[primary.geometry.size / 2]
+                val altPayload = buildValhallaRequestBody(
+                    origin = origin,
+                    dest = dest,
+                    mode = mode,
+                    alternatesCount = 0,
+                    excludeLocation = midpoint
+                )
+                runCatching {
+                    val altJson = httpPostJson(VALHALLA_URL, altPayload)
+                    val altCandidate = ValhallaRouteParser.parseRoutes(altJson).firstOrNull()
+                    if (altCandidate != null && isMeaningfulAlternate(primary, altCandidate)) {
+                        routes.add(altCandidate.copy(id = routes.size))
+                    }
+                }
+            }
+
+            routes.take(3)
         }
         if (valhallaAttempt.isSuccess) return@withContext valhallaAttempt
 
@@ -71,10 +94,27 @@ object OsrmRoutingClient {
         Result.failure(lastError ?: IllegalStateException("Không thể kết nối máy chủ chỉ đường"))
     }
 
+    internal fun isMeaningfulAlternate(primary: NavRoute, candidate: NavRoute): Boolean {
+        if (candidate.geometry.size < 3 || primary.geometry.size < 2) return false
+        if (primary.totalDistanceMeters <= 0.0) return false
+        if (candidate.totalDistanceMeters > primary.totalDistanceMeters * 1.45) return false
+
+        val geom = candidate.geometry
+        val p33 = geom[(geom.size * 33) / 100]
+        val p50 = geom[geom.size / 2]
+        val p66 = geom[(geom.size * 66) / 100]
+        val d33 = GeoMath.distanceToPolylineMeters(p33, primary.geometry)
+        val d50 = GeoMath.distanceToPolylineMeters(p50, primary.geometry)
+        val d66 = GeoMath.distanceToPolylineMeters(p66, primary.geometry)
+        return maxOf(d33, d50, d66) >= 60.0
+    }
+
     private fun buildValhallaRequestBody(
         origin: LatLng,
         dest: LatLng,
-        mode: TravelMode
+        mode: TravelMode,
+        alternatesCount: Int = 2,
+        excludeLocation: LatLng? = null
     ): String {
         val body = JSONObject().apply {
             put(
@@ -106,7 +146,20 @@ object OsrmRoutingClient {
                     }
                 )
             }
-            put("alternates", 1)
+            if (excludeLocation != null) {
+                put(
+                    "exclude_locations",
+                    JSONArray().apply {
+                        put(JSONObject().apply {
+                            put("lat", excludeLocation.lat)
+                            put("lon", excludeLocation.lng)
+                        })
+                    }
+                )
+            }
+            if (alternatesCount > 0) {
+                put("alternates", alternatesCount)
+            }
             put("units", "kilometers")
             put("language", "vi-VN")
         }
