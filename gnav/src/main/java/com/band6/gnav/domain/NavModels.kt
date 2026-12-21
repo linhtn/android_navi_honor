@@ -5,10 +5,15 @@ data class LatLng(
     val lng: Double
 )
 
-enum class TravelMode(val label: String, val osrmSubpath: String) {
-    MOTORBIKE_CAR("Xe máy / Ô tô", "routed-car"),
-    BICYCLE("Xe đạp", "routed-bike"),
-    WALK("Đi bộ", "routed-foot")
+enum class TravelMode(
+    val label: String,
+    val valhallaCosting: String,
+    val osrmSubpath: String
+) {
+    MOTORBIKE("Xe máy", "motor_scooter", "routed-bike"),
+    CAR("Ô tô", "auto", "routed-car"),
+    BICYCLE("Xe đạp", "bicycle", "routed-bike"),
+    WALK("Đi bộ", "pedestrian", "routed-foot")
 }
 
 enum class MapTheme(val label: String) {
@@ -101,7 +106,7 @@ data class Band6Payload(
 
 data class GNavSettings(
     val mapTheme: MapTheme = MapTheme.LIGHT_VOYAGER,
-    val travelMode: TravelMode = TravelMode.MOTORBIKE_CAR,
+    val travelMode: TravelMode = TravelMode.MOTORBIKE,
     val displayStyle: DisplayStyle = DisplayStyle.SIMPLE_CLEAR,
     val continuousMode: Boolean = true,
     val cooldownSeconds: Int = 4,

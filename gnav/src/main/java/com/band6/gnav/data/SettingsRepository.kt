@@ -122,8 +122,13 @@ object SettingsRepository {
     private fun readSettings(sp: SharedPreferences): GNavSettings {
         val mapTheme = sp.getString(KEY_MAP_THEME, null)
             ?.let { runCatching { MapTheme.valueOf(it) }.getOrNull() } ?: MapTheme.LIGHT_VOYAGER
-        val travelMode = sp.getString(KEY_TRAVEL_MODE, null)
-            ?.let { runCatching { TravelMode.valueOf(it) }.getOrNull() } ?: TravelMode.MOTORBIKE_CAR
+        val travelMode = when (sp.getString(KEY_TRAVEL_MODE, null)) {
+            "MOTORBIKE", "MOTORBIKE_CAR" -> TravelMode.MOTORBIKE
+            "CAR" -> TravelMode.CAR
+            "BICYCLE" -> TravelMode.BICYCLE
+            "WALK" -> TravelMode.WALK
+            else -> TravelMode.MOTORBIKE
+        }
         val displayStyle = sp.getString(KEY_DISPLAY_STYLE, null)
             ?.let { runCatching { DisplayStyle.valueOf(it) }.getOrNull() } ?: DisplayStyle.SIMPLE_CLEAR
         val companionApp = sp.getString(KEY_COMPANION_APP, null)

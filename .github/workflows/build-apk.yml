@@ -51,14 +51,14 @@ jobs:
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
           gradle :gnav:assembleRelease --stacktrace
-          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.1.apk
-          ls -lh Band6GNav-v1.0.1.apk
+          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.2.apk
+          ls -lh Band6GNav-v1.0.2.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6GNav-v1.0.1-zip-archive
-          path: Band6GNav-v1.0.1.apk
+          name: Band6GNav-v1.0.2-zip-archive
+          path: Band6GNav-v1.0.2.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view gnav-v1.0.1 >/dev/null 2>&1; then
-            gh release upload gnav-v1.0.1 Band6GNav-v1.0.1.apk --clobber
+          if gh release view gnav-v1.0.2 >/dev/null 2>&1; then
+            gh release upload gnav-v1.0.2 Band6GNav-v1.0.2.apk --clobber
           else
-            gh release create gnav-v1.0.1 Band6GNav-v1.0.1.apk \
-              --title "Band6 GNav v1.0.1 (Fix OSM Tiles — No API Key)" \
-              --notes "Sửa lỗi bản đồ hiện chữ API KEY REQUIRED do CartoDB đóng tile miễn phí: chuyển sang OpenStreetMap chính thức (tile.openstreetmap.org, 100% không cần API key) kèm chế độ Ban đêm lọc màu trực tiếp."
+            gh release create gnav-v1.0.2 Band6GNav-v1.0.2.apk \
+              --title "Band6 GNav v1.0.2 (Dedicated Motorbike Routing)" \
+              --notes "Nâng cấp chế độ Xe máy riêng (Valhalla motor_scooter, 0đ, không cần API key): tự tránh cao tốc & đường trên cao (Vành đai 3 trên cao, Pháp Vân...), tách riêng Xe máy và Ô tô, tự động dự phòng OSRM khi Valhalla bận."
           fi

@@ -602,6 +602,15 @@ private fun RoutePreviewSheet(
                 }
             }
 
+            if (travelMode == TravelMode.MOTORBIKE) {
+                Text(
+                    text = "Chế độ Xe máy riêng · Tự tránh cao tốc & đường trên cao",
+                    color = AccentEmerald,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
             if (session.isRouting) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -610,7 +619,7 @@ private fun RoutePreviewSheet(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = AccentEmerald)
                     Spacer(Modifier.width(8.dp))
-                    Text("Đang tính lộ trình miễn phí (OSRM)...", color = TextMuted, fontSize = 12.5.sp)
+                    Text("Đang tính lộ trình (${travelMode.label})...", color = TextMuted, fontSize = 12.5.sp)
                 }
             } else if (session.candidateRoutes.isNotEmpty()) {
                 Row(
