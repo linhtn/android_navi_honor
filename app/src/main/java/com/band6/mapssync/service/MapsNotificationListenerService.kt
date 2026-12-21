@@ -25,11 +25,14 @@ class MapsNotificationListenerService : NotificationListenerService() {
         val notification = sbn.notification ?: return
 
         val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
-        if (!isOngoing) return
+        val isNavCategory = notification.category == Notification.CATEGORY_NAVIGATION
+        if (!isOngoing && !isNavCategory) return
 
         val extras = notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+            .ifEmpty { extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString().orEmpty().trim() }
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().trim()
+            .ifEmpty { notification.tickerText?.toString().orEmpty().trim() }
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty().trim()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty().trim()
 

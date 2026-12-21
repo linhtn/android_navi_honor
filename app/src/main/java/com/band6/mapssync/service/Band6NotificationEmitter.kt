@@ -32,7 +32,7 @@ object Band6NotificationEmitter {
     const val CHANNEL_ID = "band6_turn_alerts_v2"
     private const val LEGACY_CHANNEL_ID = "band6_turn_alerts"
     private const val BASE_NOTIFICATION_ID = 4200
-    private const val CANCEL_BEFORE_NOTIFY_DELAY_MS = 150L
+    private const val CANCEL_BEFORE_NOTIFY_DELAY_MS = 80L
     private const val AUTO_DISMISS_DELAY_MS = 8000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

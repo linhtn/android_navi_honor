@@ -82,7 +82,15 @@ fun SettingsScreen(
             shape = RoundedCornerShape(14.dp)
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Mốc khoảng cách báo rẽ (m)", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                ToggleRow(
+                    title = "Báo liên tục mọi thay đổi khoảng cách",
+                    subtitle = "BẬT: đẩy mỗi lần Google Maps đổi mét (cách nhau theo Cooldown). TẮT: chỉ báo theo mốc bên dưới.",
+                    checked = settings.continuousMode,
+                    onCheckedChange = { checked ->
+                        SettingsRepository.updateSettings { it.copy(continuousMode = checked) }
+                    }
+                )
+                Text("Mốc khoảng cách báo rẽ (khi tắt Báo liên tục)", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)

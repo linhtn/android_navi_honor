@@ -17,6 +17,7 @@ object SettingsRepository {
     private const val KEY_THRESHOLDS = "thresholds"
     private const val KEY_DISPLAY_STYLE = "display_style"
     private const val KEY_STRIP_DIACRITICS = "strip_diacritics"
+    private const val KEY_CONTINUOUS_MODE = "continuous_mode"
     private const val KEY_COOLDOWN = "min_cooldown_sec"
     private const val KEY_AUTO_DISMISS = "auto_dismiss"
     private const val KEY_COMPANION_APP = "companion_app"
@@ -46,6 +47,7 @@ object SettingsRepository {
             )
             putString(KEY_DISPLAY_STYLE, next.displayStyle.name)
             putBoolean(KEY_STRIP_DIACRITICS, next.stripDiacritics)
+            putBoolean(KEY_CONTINUOUS_MODE, next.continuousMode)
             putInt(KEY_COOLDOWN, next.minCooldownSeconds.coerceIn(1, 30))
             putBoolean(KEY_AUTO_DISMISS, next.autoDismissPhoneNotification)
             putString(KEY_COMPANION_APP, next.companionApp.name)
@@ -86,7 +88,8 @@ object SettingsRepository {
             thresholds = thresholds,
             displayStyle = displayStyle,
             stripDiacritics = sp.getBoolean(KEY_STRIP_DIACRITICS, false),
-            minCooldownSeconds = sp.getInt(KEY_COOLDOWN, 3).coerceIn(1, 30),
+            continuousMode = sp.getBoolean(KEY_CONTINUOUS_MODE, true),
+            minCooldownSeconds = sp.getInt(KEY_COOLDOWN, 2).coerceIn(1, 30),
             autoDismissPhoneNotification = sp.getBoolean(KEY_AUTO_DISMISS, false),
             companionApp = companionApp
         )
