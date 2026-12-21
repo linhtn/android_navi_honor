@@ -10,7 +10,7 @@ enum class TravelMode(
     val valhallaCosting: String,
     val osrmSubpath: String
 ) {
-    MOTORBIKE("Xe máy", "motor_scooter", "routed-bike"),
+    MOTORBIKE("Xe máy", "motorcycle", "routed-bike"),
     CAR("Ô tô", "auto", "routed-car"),
     BICYCLE("Xe đạp", "bicycle", "routed-bike"),
     WALK("Đi bộ", "pedestrian", "routed-foot")

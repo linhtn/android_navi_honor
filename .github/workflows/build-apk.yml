@@ -51,14 +51,14 @@ jobs:
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
           gradle :gnav:assembleRelease --stacktrace
-          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.3.apk
-          ls -lh Band6GNav-v1.0.3.apk
+          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.4.apk
+          ls -lh Band6GNav-v1.0.4.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6GNav-v1.0.3-zip-archive
-          path: Band6GNav-v1.0.3.apk
+          name: Band6GNav-v1.0.4-zip-archive
+          path: Band6GNav-v1.0.4.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view gnav-v1.0.3 >/dev/null 2>&1; then
-            gh release upload gnav-v1.0.3 Band6GNav-v1.0.3.apk --clobber
+          if gh release view gnav-v1.0.4 >/dev/null 2>&1; then
+            gh release upload gnav-v1.0.4 Band6GNav-v1.0.4.apk --clobber
           else
-            gh release create gnav-v1.0.3 Band6GNav-v1.0.3.apk \
-              --title "Band6 GNav v1.0.3 (Alternative Routes + Tap on Map)" \
-              --notes "Khắc phục thiếu tuyến thay thế trên quãng ngắn: nâng alternates=2 và tự động tìm thêm tuyến né điểm giữa bằng exclude_locations; vẽ tuyến phụ màu xanh dương nổi bật chạm chọn trực tiếp trên bản đồ kèm tên đường chính."
+            gh release create gnav-v1.0.4 Band6GNav-v1.0.4.apk \
+              --title "Band6 GNav v1.0.4 (True Motorbike Shortcuts)" \
+              --notes "Tinh chỉnh chế độ Xe máy đúng chất đi tắt: chuyển sang Valhalla motorcycle (use_highways=0, use_tolls=0, use_trails=0.6, shortest=true, alley_factor=0.5, service_penalty=0) thay vì ưu tiên trục ô tô lớn; tự bổ sung tuyến đường lớn (motor_scooter) làm phương án so sánh."
           fi

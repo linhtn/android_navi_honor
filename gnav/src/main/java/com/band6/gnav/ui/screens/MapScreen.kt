@@ -607,7 +607,7 @@ private fun RoutePreviewSheet(
 
             if (travelMode == TravelMode.MOTORBIKE) {
                 Text(
-                    text = "Chế độ Xe máy riêng · Tự tránh cao tốc & đường trên cao",
+                    text = "Xe máy · Ưu tiên đường ngắn/ngõ thông, tự tránh cao tốc",
                     color = AccentEmerald,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium

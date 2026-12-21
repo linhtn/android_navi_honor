@@ -31,9 +31,28 @@ object OsrmRoutingClient {
             val routes = ValhallaRouteParser.parseRoutes(json).toMutableList()
             if (routes.isEmpty()) error("Valhalla không trả về lộ trình")
 
+            // For motorbike mode, pair the shortcut/alley route with a wider-road scooter route
+            // (still avoiding expressways) so riders always see genuinely different choices.
+            val primary = routes[0]
+            if (mode == TravelMode.MOTORBIKE && routes.size < 2) {
+                val mainRoadPayload = buildValhallaRequestBody(
+                    origin = origin,
+                    dest = dest,
+                    mode = mode,
+                    alternatesCount = 0,
+                    preferMainRoadsForMotorbike = true
+                )
+                runCatching {
+                    val mainJson = httpPostJson(VALHALLA_URL, mainRoadPayload)
+                    val mainCandidate = ValhallaRouteParser.parseRoutes(mainJson).firstOrNull()
+                    if (mainCandidate != null && isMeaningfulAlternate(primary, mainCandidate)) {
+                        routes.add(mainCandidate.copy(id = routes.size))
+                    }
+                }
+            }
+
             // Valhalla often returns 0 built-in alternates on shorter urban trips (~2-4 km).
             // Generate a real alternate by excluding the primary route midpoint.
-            val primary = routes[0]
             if (routes.size == 1 && primary.geometry.size >= 6 && primary.totalDistanceMeters >= 500.0) {
                 val midpoint = primary.geometry[primary.geometry.size / 2]
                 val altPayload = buildValhallaRequestBody(
@@ -114,8 +133,14 @@ object OsrmRoutingClient {
         dest: LatLng,
         mode: TravelMode,
         alternatesCount: Int = 2,
-        excludeLocation: LatLng? = null
+        excludeLocation: LatLng? = null,
+        preferMainRoadsForMotorbike: Boolean = false
     ): String {
+        val costing = if (mode == TravelMode.MOTORBIKE && preferMainRoadsForMotorbike) {
+            "motor_scooter"
+        } else {
+            mode.valhallaCosting
+        }
         val body = JSONObject().apply {
             put(
                 "locations",
@@ -130,21 +155,35 @@ object OsrmRoutingClient {
                     })
                 }
             )
-            put("costing", mode.valhallaCosting)
+            put("costing", costing)
             if (mode == TravelMode.MOTORBIKE) {
-                put(
-                    "costing_options",
+                val options = if (preferMainRoadsForMotorbike) {
                     JSONObject().apply {
                         put(
                             "motor_scooter",
                             JSONObject().apply {
                                 put("use_hills", 0.5)
-                                put("use_primary", 0.65)
+                                put("use_primary", 0.7)
                                 put("top_speed", 60)
                             }
                         )
                     }
-                )
+                } else {
+                    JSONObject().apply {
+                        put(
+                            "motorcycle",
+                            JSONObject().apply {
+                                put("use_highways", 0.0)
+                                put("use_tolls", 0.0)
+                                put("use_trails", 0.6)
+                                put("shortest", true)
+                                put("alley_factor", 0.5)
+                                put("service_penalty", 0)
+                            }
+                        )
+                    }
+                }
+                put("costing_options", options)
             }
             if (excludeLocation != null) {
                 put(
