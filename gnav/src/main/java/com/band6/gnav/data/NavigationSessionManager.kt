@@ -71,7 +71,7 @@ object NavigationSessionManager {
 
     val DEFAULT_ORIGIN = LatLng(21.0285, 105.8542) // Hồ Gươm, Hà Nội (chỉ dùng khi chưa có GPS)
     private const val MAX_LOGS = 50
-    private const val REROUTE_COOLDOWN_MS = 10_000L
+    private const val REROUTE_COOLDOWN_MS = 5_000L
     private const val DEMO_SPEED_MPS = 12.0 // ~43 km/h for quick indoor testing
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -229,9 +229,14 @@ object NavigationSessionManager {
     }
 
     fun selectRouteIndex(index: Int) {
-        _state.update { prev ->
-            if (index in prev.candidateRoutes.indices) prev.copy(selectedRouteIndex = index) else prev
+        val current = _state.value
+        if (index !in current.candidateRoutes.indices) return
+        val newRoute = current.candidateRoutes[index]
+        if (current.navMode == NavMode.NAVIGATING_GPS || current.navMode == NavMode.NAVIGATING_DEMO) {
+            navEngine = GpsNavigationEngine(newRoute)
+            dispatcher.reset()
         }
+        _state.update { it.copy(selectedRouteIndex = index, statusMessage = "Đã chuyển sang Tuyến ${index + 1}") }
     }
 
     fun cancelPreview() {
@@ -462,24 +467,52 @@ object NavigationSessionManager {
             stopForegroundService(context)
         }
 
-        // Auto reroute if off-route in real GPS mode
-        if (progress.offRoute && !isDemo && (nowMs - lastRerouteAtMs) >= REROUTE_COOLDOWN_MS) {
-            lastRerouteAtMs = nowMs
-            val dest = _state.value.destination ?: return
-            routeJob?.cancel()
-            routeJob = scope.launch {
-                _state.update { it.copy(statusMessage = "Đi lệch đường — đang tính lại lộ trình...") }
-                val res = OsrmRoutingClient.fetchRoutes(location, dest.location, settings.travelMode)
-                res.onSuccess { routes ->
-                    val newRoute = routes.firstOrNull() ?: return@onSuccess
-                    navEngine = GpsNavigationEngine(newRoute)
-                    dispatcher.reset()
-                    _state.update {
-                        it.copy(
-                            candidateRoutes = routes,
-                            selectedRouteIndex = 0,
-                            statusMessage = "Đã cập nhật lộ trình mới!"
-                        )
+        // Flexible route switching in real GPS mode:
+        // 1) If rider turned onto an existing alternate route (Tuyến 2 / 3), snap to it instantly with zero wait!
+        // 2) Otherwise reroute forward using current riding bearing so Valhalla doesn't force a U-turn back.
+        if (progress.offRoute && !isDemo) {
+            val matchedAlt = GpsNavigationEngine.findMatchingAlternativeRouteIndex(
+                location = location,
+                routes = _state.value.candidateRoutes,
+                currentIndex = _state.value.selectedRouteIndex
+            )
+            if (matchedAlt != null) {
+                val altRoute = _state.value.candidateRoutes[matchedAlt]
+                navEngine = GpsNavigationEngine(altRoute)
+                dispatcher.reset()
+                _state.update {
+                    it.copy(
+                        selectedRouteIndex = matchedAlt,
+                        statusMessage = "Đã tự chuyển sang Tuyến ${matchedAlt + 1} (${altRoute.summary})"
+                    )
+                }
+                return
+            }
+
+            if ((nowMs - lastRerouteAtMs) >= REROUTE_COOLDOWN_MS) {
+                lastRerouteAtMs = nowMs
+                val dest = _state.value.destination ?: return
+                val heading = _state.value.userBearing.takeIf { it > 0f }
+                routeJob?.cancel()
+                routeJob = scope.launch {
+                    _state.update { it.copy(statusMessage = "Đang chuyển sang tuyến phù hợp hơn...") }
+                    val res = OsrmRoutingClient.fetchRoutes(
+                        origin = location,
+                        dest = dest.location,
+                        mode = settings.travelMode,
+                        originHeadingDegrees = heading
+                    )
+                    res.onSuccess { routes ->
+                        val newRoute = routes.firstOrNull() ?: return@onSuccess
+                        navEngine = GpsNavigationEngine(newRoute)
+                        dispatcher.reset()
+                        _state.update {
+                            it.copy(
+                                candidateRoutes = routes,
+                                selectedRouteIndex = 0,
+                                statusMessage = "Đã chuyển sang tuyến mới qua ${newRoute.summary}"
+                            )
+                        }
                     }
                 }
             }

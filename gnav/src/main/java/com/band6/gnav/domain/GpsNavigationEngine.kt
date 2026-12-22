@@ -17,8 +17,35 @@ class GpsNavigationEngine(private val route: NavRoute) {
         private const val ADVANCE_TO_MANEUVER_METERS = 22.0
         private const val REMAINING_ADVANCE_METERS = 15.0
         private const val ARRIVAL_RADIUS_METERS = 25.0
-        private const val OFF_ROUTE_THRESHOLD_METERS = 45.0
+        private const val OFF_ROUTE_THRESHOLD_METERS = 30.0
+        private const val FAST_OFF_ROUTE_METERS = 60.0
         private const val OFF_ROUTE_STRIKES_REQUIRED = 2
+
+        /**
+         * Returns the index of another candidate route if the rider appears to have intentionally
+         * turned onto it (within 25m of that route and > 28m away from the current route).
+         */
+        fun findMatchingAlternativeRouteIndex(
+            location: LatLng,
+            routes: List<NavRoute>,
+            currentIndex: Int
+        ): Int? {
+            val currentRoute = routes.getOrNull(currentIndex) ?: return null
+            val distCurrent = GeoMath.distanceToPolylineMeters(location, currentRoute.geometry)
+            if (distCurrent <= 28.0) return null
+
+            var bestIdx: Int? = null
+            var bestDist = 25.0
+            routes.forEachIndexed { idx, candidate ->
+                if (idx == currentIndex || candidate.geometry.size < 2) return@forEachIndexed
+                val d = GeoMath.distanceToPolylineMeters(location, candidate.geometry)
+                if (d < bestDist) {
+                    bestDist = d
+                    bestIdx = idx
+                }
+            }
+            return bestIdx
+        }
     }
 
     fun update(location: LatLng): ActiveNavProgress {
@@ -64,10 +91,10 @@ class GpsNavigationEngine(private val route: NavRoute) {
         val arrived = directDistToDest <= ARRIVAL_RADIUS_METERS ||
             (currentSegmentStepIndex >= steps.lastIndex - 1 && remainingOnCurrent <= ARRIVAL_RADIUS_METERS)
 
-        // Off-route detection (requires 2 consecutive fixes > 45m away from polyline)
+        // Off-route detection: faster switching on parallel streets (>30m x 2 fixes OR >60m immediately)
         val distToRoute = GeoMath.distanceToPolylineMeters(location, route.geometry)
         if (!arrived && distToRoute > OFF_ROUTE_THRESHOLD_METERS) {
-            offRouteStrikes++
+            offRouteStrikes = if (distToRoute >= FAST_OFF_ROUTE_METERS) OFF_ROUTE_STRIKES_REQUIRED else offRouteStrikes + 1
         } else {
             offRouteStrikes = 0
         }

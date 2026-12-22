@@ -46,10 +46,10 @@ class GeoMathAndEngineTest {
     @Test
     fun engineDetectsOffRouteAfterTwoConsecutiveFixes() {
         val engine = GpsNavigationEngine(sampleRoute())
-        val farPoint = LatLng(21.0290, 105.8500) // ~111m away from route
-        val first = engine.update(farPoint)
+        val parallelStreet = LatLng(21.02836, 105.8500) // ~40m away (30m < 40m < 60m)
+        val first = engine.update(parallelStreet)
         assertFalse(first.offRoute)
-        val second = engine.update(farPoint)
+        val second = engine.update(parallelStreet)
         assertTrue(second.offRoute)
     }
 
@@ -59,5 +59,32 @@ class GeoMathAndEngineTest {
         val progress = engine.update(LatLng(21.0299, 105.8520)) // ~11m from destination
         assertTrue(progress.arrived)
         assertEquals(0, progress.distanceToNextManeuverMeters)
+    }
+
+    @Test
+    fun engineDetectsSharpOffRouteImmediately() {
+        val engine = GpsNavigationEngine(sampleRoute())
+        val veryFar = LatLng(21.0290, 105.8500) // ~111m away (> 60m)
+        val first = engine.update(veryFar)
+        assertTrue(first.offRoute)
+    }
+
+    @Test
+    fun findMatchingAlternativeRouteSnapsToSecondRoute() {
+        val r1 = sampleRoute()
+        val altP0 = LatLng(21.0280, 105.8500)
+        val altP1 = LatLng(21.0295, 105.8500)
+        val altP2 = LatLng(21.0300, 105.8520)
+        val r2 = NavRoute(
+            id = 1,
+            summary = "Đường song song",
+            totalDistanceMeters = 450.0,
+            totalDurationSeconds = 70.0,
+            geometry = listOf(altP0, altP1, altP2),
+            steps = emptyList()
+        )
+        val riderOnAlt = LatLng(21.0295, 105.8501) // ~10m from r2, >150m from r1
+        val matched = GpsNavigationEngine.findMatchingAlternativeRouteIndex(riderOnAlt, listOf(r1, r2), 0)
+        assertEquals(1, matched)
     }
 }

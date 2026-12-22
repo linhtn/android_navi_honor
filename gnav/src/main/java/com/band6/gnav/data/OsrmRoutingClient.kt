@@ -22,11 +22,18 @@ object OsrmRoutingClient {
     suspend fun fetchRoutes(
         origin: LatLng,
         dest: LatLng,
-        mode: TravelMode
+        mode: TravelMode,
+        originHeadingDegrees: Float? = null
     ): Result<List<NavRoute>> = withContext(Dispatchers.IO) {
-        // 1. Primary: Valhalla (supports dedicated motor_scooter routing that avoids highways/elevated expressways)
+        // 1. Primary: Valhalla (supports dedicated motorbike routing + heading-aware rerouting)
         val valhallaAttempt = runCatching {
-            val payload = buildValhallaRequestBody(origin, dest, mode, alternatesCount = 2)
+            val payload = buildValhallaRequestBody(
+                origin = origin,
+                dest = dest,
+                mode = mode,
+                alternatesCount = 2,
+                originHeadingDegrees = originHeadingDegrees
+            )
             val json = httpPostJson(VALHALLA_URL, payload)
             val routes = ValhallaRouteParser.parseRoutes(json).toMutableList()
             if (routes.isEmpty()) error("Valhalla không trả về lộ trình")
@@ -40,7 +47,8 @@ object OsrmRoutingClient {
                     dest = dest,
                     mode = mode,
                     alternatesCount = 0,
-                    preferMainRoadsForMotorbike = true
+                    preferMainRoadsForMotorbike = true,
+                    originHeadingDegrees = originHeadingDegrees
                 )
                 runCatching {
                     val mainJson = httpPostJson(VALHALLA_URL, mainRoadPayload)
@@ -134,7 +142,8 @@ object OsrmRoutingClient {
         mode: TravelMode,
         alternatesCount: Int = 2,
         excludeLocation: LatLng? = null,
-        preferMainRoadsForMotorbike: Boolean = false
+        preferMainRoadsForMotorbike: Boolean = false,
+        originHeadingDegrees: Float? = null
     ): String {
         val costing = if (mode == TravelMode.MOTORBIKE && preferMainRoadsForMotorbike) {
             "motor_scooter"
@@ -148,6 +157,10 @@ object OsrmRoutingClient {
                     put(JSONObject().apply {
                         put("lat", origin.lat)
                         put("lon", origin.lng)
+                        if (originHeadingDegrees != null && originHeadingDegrees > 0f) {
+                            put("heading", ((originHeadingDegrees % 360f) + 360f) % 360f)
+                            put("heading_tolerance", 60)
+                        }
                     })
                     put(JSONObject().apply {
                         put("lat", dest.lat)
