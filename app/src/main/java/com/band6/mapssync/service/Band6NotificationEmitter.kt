@@ -104,33 +104,18 @@ object Band6NotificationEmitter {
             .setContentIntent(contentIntent)
             .build()
 
+        // Emit synchronously with zero artificial delay so Band 6 gets alerts immediately
         val previousId = lastNotificationId
         val newId = nextId.incrementAndGet()
         lastNotificationId = newId
 
-        val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val emitWakeLock = pm?.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "Band6MapsSync::EmitWakeLock"
-        )?.apply {
-            setReferenceCounted(false)
-            runCatching { acquire(3_000L) }
+        if (previousId > 0) {
+            nm.cancel(previousId)
         }
+        nm.notify(newId, notification)
 
-        scope.launch {
-            try {
-                if (previousId > 0) {
-                    nm.cancel(previousId)
-                    delay(CANCEL_BEFORE_NOTIFY_DELAY_MS)
-                }
-                nm.notify(newId, notification)
-            } finally {
-                runCatching {
-                    if (emitWakeLock?.isHeld == true) emitWakeLock.release()
-                }
-            }
-
-            if (autoDismissOnPhone) {
+        if (autoDismissOnPhone) {
+            scope.launch {
                 delay(AUTO_DISMISS_DELAY_MS)
                 nm.cancel(newId)
             }

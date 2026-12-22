@@ -241,6 +241,20 @@ object BridgeStateHolder {
         )
 
         _state.update { prev ->
+            val topLog = prev.logs.firstOrNull()
+            val isDuplicateFiltered = finalAction == ThrottleAction.FILTERED &&
+                topLog != null &&
+                topLog.action == ThrottleAction.FILTERED &&
+                topLog.bandTitle == logEntry.bandTitle &&
+                topLog.bandBody == logEntry.bandBody &&
+                topLog.reason == logEntry.reason
+
+            val nextLogs = if (isDuplicateFiltered) {
+                prev.logs
+            } else {
+                (listOf(logEntry) + prev.logs).take(MAX_LOGS)
+            }
+
             prev.copy(
                 liveUpdatesWarning = false,
                 lastRawNotification = raw,
@@ -249,7 +263,7 @@ object BridgeStateHolder {
                 pushedCount = if (finalAction == ThrottleAction.ALLOW) prev.pushedCount + 1 else prev.pushedCount,
                 filteredCount = if (finalAction == ThrottleAction.FILTERED) prev.filteredCount + 1 else prev.filteredCount,
                 nextThresholdMeters = throttleEngine.nextThresholdAfterLast(settings),
-                logs = (listOf(logEntry) + prev.logs).take(MAX_LOGS)
+                logs = nextLogs
             )
         }
     }

@@ -15,6 +15,9 @@ import kotlin.math.abs
 
 class MapsNotificationListenerService : NotificationListenerService() {
 
+    private var lastRawSignature: String = ""
+    private var lastRawAtMs: Long = 0L
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         BridgeStateHolder.init(applicationContext)
@@ -24,6 +27,8 @@ class MapsNotificationListenerService : NotificationListenerService() {
         if (sbn == null || sbn.packageName != PermissionHelper.GOOGLE_MAPS_PACKAGE) return
         val notification = sbn.notification ?: return
 
+        // Ignore group summary wrapper notifications and non-navigation alerts
+        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
         val isNavCategory = notification.category == Notification.CATEGORY_NAVIGATION
         if (!isOngoing && !isNavCategory) return
@@ -36,6 +41,14 @@ class MapsNotificationListenerService : NotificationListenerService() {
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty().trim()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty().trim()
 
+        val nowMs = System.currentTimeMillis()
+        val signature = "$title|$text|$subText|$bigText"
+        if (signature == lastRawSignature && (nowMs - lastRawAtMs) < 500L) {
+            return
+        }
+        lastRawSignature = signature
+        lastRawAtMs = nowMs
+
         val iconHint = classifyArrowFromLargeIcon(applicationContext, notification)
 
         val raw = RawMapNotification(
@@ -45,13 +58,21 @@ class MapsNotificationListenerService : NotificationListenerService() {
             bigText = bigText,
             ongoing = true,
             iconHint = iconHint,
-            timestampMs = System.currentTimeMillis()
+            timestampMs = nowMs
         )
 
         if (title.isBlank() && text.isBlank() && bigText.isBlank()) {
             BridgeStateHolder.reportLiveUpdatesWarning(raw)
             return
         }
+
+        // Drop non-navigation ongoing Google Maps notifications (e.g., offline map downloads)
+        val combinedLower = "$title $text $bigText".lowercase()
+        val isNoise = listOf(
+            "tải bản đồ", "bản đồ ngoại tuyến", "offline map", "downloading",
+            "đánh giá", "chia sẻ vị trí", "sharing location"
+        ).any { combinedLower.contains(it) }
+        if (isNoise) return
 
         BridgeStateHolder.processIncomingNotification(
             context = applicationContext,

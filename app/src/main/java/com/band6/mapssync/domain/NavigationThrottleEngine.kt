@@ -72,6 +72,15 @@ class NavigationThrottleEngine {
         }
 
         val bucket = matchThreshold(step.distanceMeters, settings)
+
+        // Ignore non-navigation junk with no maneuver and no distance
+        if (!isManualTest && step.maneuver == ManeuverType.UNKNOWN && step.distanceMeters == null) {
+            return ThrottleDecision(
+                action = ThrottleAction.FILTERED,
+                reason = "Bỏ qua thông báo không phải chỉ đường"
+            )
+        }
+
         val sameTurn = lastManeuver == step.maneuver &&
             lastStreet.equals(step.streetName, ignoreCase = true)
 
@@ -100,7 +109,9 @@ class NavigationThrottleEngine {
             bucket != null && bucket < lastThresholdMeters!!
 
         if (crossedLowerBucket) {
-            if (!bypassCooldown && lastDispatchedAtMs > 0L && elapsedSec < settings.minCooldownSeconds) {
+            // Never delay an urgent turn-now alert (<= 50m) by cooldown!
+            val isUrgentTurnNow = currentDist <= 50
+            if (!bypassCooldown && !isUrgentTurnNow && lastDispatchedAtMs > 0L && elapsedSec < settings.minCooldownSeconds) {
                 val formatted = String.format(Locale.US, "%.1f", elapsedSec)
                 return ThrottleDecision(
                     action = ThrottleAction.FILTERED,
@@ -110,7 +121,7 @@ class NavigationThrottleEngine {
             }
             return ThrottleDecision(
                 action = ThrottleAction.ALLOW,
-                reason = "Chạm mốc cảnh báo (${bucket}m)",
+                reason = if (isUrgentTurnNow) "Sắp rẽ ngay (${currentDist}m)" else "Chạm mốc cảnh báo (${bucket}m)",
                 matchedThresholdMeters = bucket
             )
         }

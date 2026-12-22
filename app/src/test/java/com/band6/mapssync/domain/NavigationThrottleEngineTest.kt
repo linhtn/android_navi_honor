@@ -105,6 +105,32 @@ class NavigationThrottleEngineTest {
         engine.markDispatched(step, balancedSettings, nowMs = 1_000L)
 
         val offRoute = ParsedNavigationStep(ManeuverType.OFF_ROUTE, 85, "Tìm đường mới", "Lệch 85m", "TEXT")
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(offRoute, balancedSettings, true, false, true, nowMs = 1_200L).action)
+        assertEquals(
+            ThrottleAction.ALLOW,
+            engine.evaluate(offRoute, balancedSettings, true, false, true, nowMs = 1_200L).action
+        )
+    }
+
+    @Test
+    fun urgentTurnUnder50mBypassesCooldown() {
+        val engine = NavigationThrottleEngine()
+        val step85 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 85, "Mễ Trì", "4p", "TEXT")
+        val step35 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 35, "Mễ Trì", "4p", "TEXT")
+
+        engine.markDispatched(step85, balancedSettings, nowMs = 1_000L)
+        assertEquals(
+            ThrottleAction.ALLOW,
+            engine.evaluate(step35, balancedSettings, true, false, true, nowMs = 4_000L).action
+        )
+    }
+
+    @Test
+    fun filtersNonNavigationUnknownNotifications() {
+        val engine = NavigationThrottleEngine()
+        val junk = ParsedNavigationStep(ManeuverType.UNKNOWN, null, "Đang tải", "", "FALLBACK")
+        assertEquals(
+            ThrottleAction.FILTERED,
+            engine.evaluate(junk, balancedSettings, true, false, true, nowMs = 1_000L).action
+        )
     }
 }
