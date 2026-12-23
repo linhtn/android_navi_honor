@@ -43,22 +43,22 @@ jobs:
             -keypass band6mapssync2026 \
             -dname "CN=Band6 GNav, OU=Personal, O=Band6Sync, L=HCMC, ST=VN, C=VN"
 
-      - name: Build Signed Release APK (:gnav)
+      - name: Build Signed Release APK (:app)
         env:
           RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
           RELEASE_STORE_PASSWORD: band6mapssync2026
           RELEASE_KEY_ALIAS: band6release
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
-          gradle :gnav:assembleRelease --stacktrace
-          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.7.apk
-          ls -lh Band6GNav-v1.0.7.apk
+          gradle :app:assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.8.apk
+          ls -lh Band6MapsSync-v1.0.8.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6GNav-v1.0.7-zip-archive
-          path: Band6GNav-v1.0.7.apk
+          name: Band6MapsSync-v1.0.8-zip-archive
+          path: Band6MapsSync-v1.0.8.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view gnav-v1.0.7 >/dev/null 2>&1; then
-            gh release upload gnav-v1.0.7 Band6GNav-v1.0.7.apk --clobber
+          if gh release view v1.0.8 >/dev/null 2>&1; then
+            gh release upload v1.0.8 Band6MapsSync-v1.0.8.apk --clobber
           else
-            gh release create gnav-v1.0.7 Band6GNav-v1.0.7.apk \
-              --title "Band6 GNav v1.0.7 (Flexible Heading-Aware Reroute)" \
-              --notes "Chỉ đường linh hoạt hơn như Google Maps: truyền hướng xe (heading + tolerance 60°) khi tính lại đường để đi tiếp thuận chiều thay vì ép quay đầu; tự bắt ngay sang Tuyến 2/3 khi rẽ sang; giảm ngưỡng lệch xuống 30m (2 lần) hoặc >60m (1 lần), cooldown 5s; cho phép chạm đổi tuyến ngay cả khi đang dẫn đường."
+            gh release create v1.0.8 Band6MapsSync-v1.0.8.apk \
+              --title "Band6 Maps Sync v1.0.8 (Stop Missing Alerts — Match GMap Rounding)" \
+              --notes "Khắc phục triệt để tình trạng bỏ sót thông báo rẽ: khớp mốc cảnh báo theo đúng bước làm tròn của Google Maps (200m → 100m → 50m thay vì 200/90/35 làm nuốt mất 100m và 50m); không giữ trễ cooldown cho mốc <=100m; bắn tin mới trước rồi mới xóa tin cũ sau 150ms để Huawei/Honor Health không bỏ lỡ; tự kết nối lại listener khi OPPO ngắt (onListenerDisconnected → requestRebind)."
           fi

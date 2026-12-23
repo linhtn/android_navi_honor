@@ -25,44 +25,40 @@ class NavigationThrottleEngineTest {
     }
 
     @Test
-    fun balancedPacingAlertsCleanlyAt200_90_35WithoutRedLightSpam() {
+    fun balancedPacingMatchesGoogleMapsRounding200_100_50() {
         val engine = NavigationThrottleEngine()
-        val step220 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 220, "Mễ Trì", "5p", "TEXT")
-        val step140 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 140, "Mễ Trì", "5p", "TEXT")
-        val step85 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 85, "Mễ Trì", "4p", "TEXT")
-        val step82 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 82, "Mễ Trì", "4p", "TEXT")
-        val step30 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 30, "Mễ Trì", "4p", "TEXT")
+        val step200 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 200, "Mễ Trì", "5p", "TEXT")
+        val step150 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 150, "Mễ Trì", "5p", "TEXT")
+        val step100 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 100, "Mễ Trì", "4p", "TEXT")
+        val step50 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 50, "Mễ Trì", "4p", "TEXT")
 
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step220, balancedSettings, true, false, true, nowMs = 1_000L).action)
-        engine.markDispatched(step220, balancedSettings, nowMs = 1_000L)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step200, balancedSettings, true, false, true, nowMs = 1_000L).action)
+        engine.markDispatched(step200, balancedSettings, nowMs = 1_000L)
 
-        // Intermediate 140m (still bucket 200) -> filtered
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step140, balancedSettings, true, false, true, nowMs = 11_000L).action)
+        // 150m is inside 200m bucket -> filtered
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step150, balancedSettings, true, false, true, nowMs = 5_000L).action)
 
-        // Crossed 90m bucket within cooldown (< 6s) -> filtered
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step85, balancedSettings, true, false, true, nowMs = 4_000L).action)
+        // 100m MUST fire even if only 4s elapsed (< 6s cooldown) because <= 100m is critical approach
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step100, balancedSettings, true, false, true, nowMs = 5_000L).action)
+        engine.markDispatched(step100, balancedSettings, nowMs = 5_000L)
 
-        // Crossed 90m bucket after cooldown -> allowed
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step85, balancedSettings, true, false, true, nowMs = 8_000L).action)
-        engine.markDispatched(step85, balancedSettings, nowMs = 8_000L)
+        // 100m repeat at red light in BALANCED -> filtered
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step100, balancedSettings, true, false, true, nowMs = 25_000L).action)
 
-        // Waiting at red light in BALANCED -> no repeat
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step82, balancedSettings, true, false, true, nowMs = 26_000L).action)
-
-        // Crossed 35m bucket -> allowed
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step30, balancedSettings, true, false, true, nowMs = 31_000L).action)
+        // 50m MUST fire immediately even 3s after 100m
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step50, balancedSettings, true, false, true, nowMs = 8_000L).action)
     }
 
     @Test
-    fun minimalPacingSkips90m() {
+    fun minimalPacingAlertsAt150mAnd50m() {
         val engine = NavigationThrottleEngine()
-        val step160 = ParsedNavigationStep(ManeuverType.TURN_LEFT, 160, "Láng", "5p", "TEXT")
-        val step90 = ParsedNavigationStep(ManeuverType.TURN_LEFT, 90, "Láng", "5p", "TEXT")
-        val step35 = ParsedNavigationStep(ManeuverType.TURN_LEFT, 35, "Láng", "4p", "TEXT")
+        val step150 = ParsedNavigationStep(ManeuverType.TURN_LEFT, 150, "Láng", "5p", "TEXT")
+        val step100 = ParsedNavigationStep(ManeuverType.TURN_LEFT, 100, "Láng", "5p", "TEXT")
+        val step50 = ParsedNavigationStep(ManeuverType.TURN_LEFT, 50, "Láng", "4p", "TEXT")
 
-        engine.markDispatched(step160, minimalSettings, nowMs = 0L)
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step90, minimalSettings, true, false, true, nowMs = 15_000L).action)
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step35, minimalSettings, true, false, true, nowMs = 25_000L).action)
+        engine.markDispatched(step150, minimalSettings, nowMs = 1_000L)
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step100, minimalSettings, true, false, true, nowMs = 15_000L).action)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step50, minimalSettings, true, false, true, nowMs = 20_000L).action)
     }
 
     @Test
@@ -70,20 +66,20 @@ class NavigationThrottleEngineTest {
         val engine = NavigationThrottleEngine()
         val s600 = ParsedNavigationStep(ManeuverType.STRAIGHT, 600, "Phạm Hùng", "8p", "TEXT")
         val s300 = ParsedNavigationStep(ManeuverType.STRAIGHT, 300, "Phạm Hùng", "7p", "TEXT")
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s600, frequentSettings, true, false, true, nowMs = 0L).action)
-        engine.markDispatched(s600, frequentSettings, nowMs = 0L)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s600, frequentSettings, true, false, true, nowMs = 1_000L).action)
+        engine.markDispatched(s600, frequentSettings, nowMs = 1_000L)
         assertEquals(ThrottleAction.FILTERED, engine.evaluate(s300, frequentSettings, true, false, true, nowMs = 15_000L).action)
     }
 
     @Test
     fun frequentPacingAllowsOneWakeRepeatInside120m() {
         val engine = NavigationThrottleEngine()
-        val step95 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 95, "Mễ Trì", "5p", "TEXT")
+        val step100 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 100, "Mễ Trì", "5p", "TEXT")
 
-        engine.markDispatched(step95, frequentSettings, nowMs = 0L)
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step95, frequentSettings, true, false, true, nowMs = 11_000L).action)
-        engine.markDispatched(step95, frequentSettings, nowMs = 11_000L)
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step95, frequentSettings, true, false, true, nowMs = 25_000L).action)
+        engine.markDispatched(step100, frequentSettings, nowMs = 1_000L)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(step100, frequentSettings, true, false, true, nowMs = 12_000L).action)
+        engine.markDispatched(step100, frequentSettings, nowMs = 12_000L)
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(step100, frequentSettings, true, false, true, nowMs = 26_000L).action)
     }
 
     @Test
@@ -108,19 +104,6 @@ class NavigationThrottleEngineTest {
         assertEquals(
             ThrottleAction.ALLOW,
             engine.evaluate(offRoute, balancedSettings, true, false, true, nowMs = 1_200L).action
-        )
-    }
-
-    @Test
-    fun urgentTurnUnder50mBypassesCooldown() {
-        val engine = NavigationThrottleEngine()
-        val step85 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 85, "Mễ Trì", "4p", "TEXT")
-        val step35 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 35, "Mễ Trì", "4p", "TEXT")
-
-        engine.markDispatched(step85, balancedSettings, nowMs = 1_000L)
-        assertEquals(
-            ThrottleAction.ALLOW,
-            engine.evaluate(step35, balancedSettings, true, false, true, nowMs = 4_000L).action
         )
     }
 

@@ -109,9 +109,9 @@ class NavigationThrottleEngine {
             bucket != null && bucket < lastThresholdMeters!!
 
         if (crossedLowerBucket) {
-            // Never delay an urgent turn-now alert (<= 50m) by cooldown!
-            val isUrgentTurnNow = currentDist <= 50
-            if (!bypassCooldown && !isUrgentTurnNow && lastDispatchedAtMs > 0L && elapsedSec < settings.minCooldownSeconds) {
+            // Never delay critical approach alerts (<= 100m) by cooldown!
+            val isCriticalApproach = currentDist <= 100
+            if (!bypassCooldown && !isCriticalApproach && lastDispatchedAtMs > 0L && elapsedSec < settings.minCooldownSeconds) {
                 val formatted = String.format(Locale.US, "%.1f", elapsedSec)
                 return ThrottleDecision(
                     action = ThrottleAction.FILTERED,
@@ -121,7 +121,7 @@ class NavigationThrottleEngine {
             }
             return ThrottleDecision(
                 action = ThrottleAction.ALLOW,
-                reason = if (isUrgentTurnNow) "Sắp rẽ ngay (${currentDist}m)" else "Chạm mốc cảnh báo (${bucket}m)",
+                reason = if (currentDist <= 50) "Sắp rẽ ngay (${currentDist}m)" else "Chạm mốc cảnh báo (${bucket}m)",
                 matchedThresholdMeters = bucket
             )
         }

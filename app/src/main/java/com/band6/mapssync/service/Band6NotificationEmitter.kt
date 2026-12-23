@@ -104,18 +104,20 @@ object Band6NotificationEmitter {
             .setContentIntent(contentIntent)
             .build()
 
-        // Emit synchronously with zero artificial delay so Band 6 gets alerts immediately
+        // Post the NEW alert FIRST so Huawei/Honor Health catches every push reliably,
+        // then clean up the previous notification shortly after so nothing collides.
         val previousId = lastNotificationId
         val newId = nextId.incrementAndGet()
         lastNotificationId = newId
 
-        if (previousId > 0) {
-            nm.cancel(previousId)
-        }
         nm.notify(newId, notification)
 
-        if (autoDismissOnPhone) {
-            scope.launch {
+        scope.launch {
+            if (previousId > 0 && previousId != newId) {
+                delay(150L)
+                nm.cancel(previousId)
+            }
+            if (autoDismissOnPhone) {
                 delay(AUTO_DISMISS_DELAY_MS)
                 nm.cancel(newId)
             }

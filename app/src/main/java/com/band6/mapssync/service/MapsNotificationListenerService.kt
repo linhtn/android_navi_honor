@@ -1,6 +1,7 @@
 package com.band6.mapssync.service
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -21,6 +22,14 @@ class MapsNotificationListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         BridgeStateHolder.init(applicationContext)
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        // Auto-rebind if OPPO/ColorOS briefly disconnects the listener service
+        runCatching {
+            requestRebind(ComponentName(this, MapsNotificationListenerService::class.java))
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -66,9 +75,10 @@ class MapsNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        // Drop non-navigation ongoing Google Maps notifications (e.g., offline map downloads)
+        // Drop obvious non-navigation ongoing Google Maps notifications only when no distance is present
         val combinedLower = "$title $text $bigText".lowercase()
-        val isNoise = listOf(
+        val hasDistance = Regex("""\d+\s*(?:m|km|ft)\b""").containsMatchIn(combinedLower)
+        val isNoise = !hasDistance && listOf(
             "tải bản đồ", "bản đồ ngoại tuyến", "offline map", "downloading",
             "đánh giá", "chia sẻ vị trí", "sharing location"
         ).any { combinedLower.contains(it) }
