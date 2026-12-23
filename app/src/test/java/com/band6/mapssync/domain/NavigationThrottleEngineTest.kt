@@ -5,10 +5,35 @@ import org.junit.Test
 
 class NavigationThrottleEngineTest {
 
+    private val passThroughSettings = BridgeSettings(alertPacing = AlertPacing.PASS_THROUGH, minCooldownSeconds = 2)
     private val balancedSettings = BridgeSettings(alertPacing = AlertPacing.BALANCED, minCooldownSeconds = 6)
     private val minimalSettings = BridgeSettings(alertPacing = AlertPacing.MINIMAL, minCooldownSeconds = 6)
     private val frequentSettings = BridgeSettings(alertPacing = AlertPacing.FREQUENT, minCooldownSeconds = 4)
     private val customSettings = BridgeSettings(alertPacing = AlertPacing.CUSTOM, minCooldownSeconds = 3)
+
+    @Test
+    fun passThroughForwardsEveryDistanceChangeAndBlocksExactDuplicates() {
+        val engine = NavigationThrottleEngine()
+        val s200 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 200, "Mễ Trì", "5p", "TEXT")
+        val s150 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 150, "Mễ Trì", "5p", "TEXT")
+        val s100 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 100, "Mễ Trì", "4p", "TEXT")
+        val s50 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 50, "Mễ Trì", "4p", "TEXT")
+
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s200, passThroughSettings, true, false, true, nowMs = 1_000L).action)
+        engine.markDispatched(s200, passThroughSettings, nowMs = 1_000L)
+
+        // Exact duplicate at red light -> filtered
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(s200, passThroughSettings, true, false, true, nowMs = 10_000L).action)
+
+        // Google Maps steps to 150m -> ALLOWED immediately (not swallowed by 200m bucket!)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s150, passThroughSettings, true, false, true, nowMs = 4_000L).action)
+        engine.markDispatched(s150, passThroughSettings, nowMs = 4_000L)
+
+        // 100m & 50m -> ALLOWED immediately even back-to-back
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s100, passThroughSettings, true, false, true, nowMs = 4_500L).action)
+        engine.markDispatched(s100, passThroughSettings, nowMs = 4_500L)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s50, passThroughSettings, true, false, true, nowMs = 5_000L).action)
+    }
 
     @Test
     fun blockWhenMissingPermissions() {

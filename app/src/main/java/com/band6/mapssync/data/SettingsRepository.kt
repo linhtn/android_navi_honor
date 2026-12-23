@@ -18,7 +18,7 @@ object SettingsRepository {
     private const val KEY_THRESHOLDS = "thresholds"
     private const val KEY_DISPLAY_STYLE = "display_style"
     private const val KEY_STRIP_DIACRITICS = "strip_diacritics"
-    private const val KEY_ALERT_PACING = "alert_pacing"
+    private const val KEY_ALERT_PACING = "alert_pacing_v2"
     private const val KEY_COOLDOWN = "min_cooldown_sec"
     private const val KEY_AUTO_DISMISS = "auto_dismiss"
     private const val KEY_COMPANION_APP = "companion_app"
@@ -87,14 +87,14 @@ object SettingsRepository {
 
         val alertPacing = sp.getString(KEY_ALERT_PACING, null)
             ?.let { runCatching { AlertPacing.valueOf(it) }.getOrNull() }
-            ?: AlertPacing.BALANCED
+            ?: AlertPacing.PASS_THROUGH
 
         return BridgeSettings(
             thresholds = thresholds,
             displayStyle = displayStyle,
             stripDiacritics = sp.getBoolean(KEY_STRIP_DIACRITICS, false),
             alertPacing = alertPacing,
-            minCooldownSeconds = sp.getInt(KEY_COOLDOWN, 6).coerceIn(1, 30),
+            minCooldownSeconds = sp.getInt(KEY_COOLDOWN, 2).coerceIn(1, 30),
             autoDismissPhoneNotification = sp.getBoolean(KEY_AUTO_DISMISS, false),
             companionApp = companionApp
         )

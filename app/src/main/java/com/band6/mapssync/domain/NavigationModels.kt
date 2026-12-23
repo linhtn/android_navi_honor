@@ -31,6 +31,7 @@ enum class AlertPacing(
     val defaultBucketsAsc: List<Int>,
     val maxWakeRepeats: Int
 ) {
+    PASS_THROUGH("Đẩy ngay (Khuyên dùng)", "Google Maps đổi hướng hoặc đổi mét là đẩy ngay, chỉ chặn trùng lặp", emptyList(), 0),
     MINIMAL("Ít báo (2 lần/rẽ)", "Báo 150m và 50m, không nhắc đèn đỏ", listOf(50, 150), 0),
     BALANCED("Vừa đủ (3 lần/rẽ)", "Báo 200m → 100m → 50m (Khớp Google Maps)", listOf(50, 100, 200), 0),
     FREQUENT("Đầy đủ (6 lần/rẽ)", "Báo 300 → 200 → 150 → 100 → 50 → 30m", listOf(30, 50, 100, 150, 200, 300), 1),
@@ -61,8 +62,8 @@ data class BridgeSettings(
     val thresholds: List<ThresholdItem> = defaultThresholds(),
     val displayStyle: DisplayStyle = DisplayStyle.SIMPLE_CLEAR,
     val stripDiacritics: Boolean = false,
-    val alertPacing: AlertPacing = AlertPacing.BALANCED,
-    val minCooldownSeconds: Int = 6,
+    val alertPacing: AlertPacing = AlertPacing.PASS_THROUGH,
+    val minCooldownSeconds: Int = 2,
     val autoDismissPhoneNotification: Boolean = false,
     val companionApp: CompanionApp = CompanionApp.HUAWEI_HEALTH
 ) {

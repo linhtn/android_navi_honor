@@ -7,12 +7,14 @@ class NavigationThrottleEngine {
     private var lastManeuver: ManeuverType? = null
     private var lastStreet: String? = null
     private var lastThresholdMeters: Int? = null
+    private var lastDispatchedDistanceMeters: Int? = null
     private var lastDispatchedAtMs: Long = 0L
     private var sameBucketRepeatCount: Int = 0
 
     companion object {
         private const val WAKE_INTERVAL_MS = 10_000L
         private const val WAKE_ZONE_METERS = 120
+        private const val PASS_THROUGH_GUARD_MS = 1_500L
     }
 
     fun matchThreshold(distanceMeters: Int?, settings: BridgeSettings): Int? {
@@ -73,8 +75,8 @@ class NavigationThrottleEngine {
 
         val bucket = matchThreshold(step.distanceMeters, settings)
 
-        // Ignore non-navigation junk with no maneuver and no distance
-        if (!isManualTest && step.maneuver == ManeuverType.UNKNOWN && step.distanceMeters == null) {
+        // Ignore obvious non-navigation junk with no maneuver and no distance
+        if (step.maneuver == ManeuverType.UNKNOWN && step.distanceMeters == null) {
             return ThrottleDecision(
                 action = ThrottleAction.FILTERED,
                 reason = "Bỏ qua thông báo không phải chỉ đường"
@@ -92,7 +94,37 @@ class NavigationThrottleEngine {
             )
         }
 
-        // Straight segments: notify once when entering, never spam countdowns
+        val elapsedMs = nowMs - lastDispatchedAtMs
+        val currentDist = step.distanceMeters
+
+        // PASS_THROUGH mode (default for Google Maps Sync):
+        // Google Maps already throttles its own notifications. Forward every genuine
+        // distance or turn change immediately, and only suppress identical red-light duplicates.
+        if (settings.alertPacing == AlertPacing.PASS_THROUGH) {
+            if (currentDist != null && currentDist != lastDispatchedDistanceMeters) {
+                val isCritical = currentDist <= 100
+                if (!bypassCooldown && !isCritical && lastDispatchedAtMs > 0L && elapsedMs < PASS_THROUGH_GUARD_MS) {
+                    return ThrottleDecision(
+                        action = ThrottleAction.FILTERED,
+                        reason = "Chống trùng burst (${elapsedMs}ms)",
+                        matchedThresholdMeters = bucket
+                    )
+                }
+                val prev = lastDispatchedDistanceMeters?.let { "${it}m → " }.orEmpty()
+                return ThrottleDecision(
+                    action = ThrottleAction.ALLOW,
+                    reason = "Đẩy ngay ($prev${currentDist}m)",
+                    matchedThresholdMeters = bucket
+                )
+            }
+            return ThrottleDecision(
+                action = ThrottleAction.FILTERED,
+                reason = "Trùng lặp cùng khoảng cách (${currentDist ?: "—"}m)",
+                matchedThresholdMeters = bucket
+            )
+        }
+
+        // Straight segments in bucketed modes: notify once when entering, never spam countdowns
         if (step.maneuver == ManeuverType.STRAIGHT) {
             return ThrottleDecision(
                 action = ThrottleAction.FILTERED,
@@ -101,15 +133,11 @@ class NavigationThrottleEngine {
             )
         }
 
-        val elapsedMs = nowMs - lastDispatchedAtMs
         val elapsedSec = elapsedMs / 1000.0
-        val currentDist = step.distanceMeters
-
         val crossedLowerBucket = currentDist != null && lastThresholdMeters != null &&
             bucket != null && bucket < lastThresholdMeters!!
 
         if (crossedLowerBucket) {
-            // Never delay critical approach alerts (<= 100m) by cooldown!
             val isCriticalApproach = currentDist <= 100
             if (!bypassCooldown && !isCriticalApproach && lastDispatchedAtMs > 0L && elapsedSec < settings.minCooldownSeconds) {
                 val formatted = String.format(Locale.US, "%.1f", elapsedSec)
@@ -126,7 +154,6 @@ class NavigationThrottleEngine {
             )
         }
 
-        // Optional single wake-up repeat only when user explicitly selects FREQUENT
         val maxRepeats = settings.alertPacing.maxWakeRepeats
         if (
             maxRepeats > 0 &&
@@ -163,6 +190,7 @@ class NavigationThrottleEngine {
         lastManeuver = step.maneuver
         lastStreet = step.streetName
         lastThresholdMeters = currentBucket
+        lastDispatchedDistanceMeters = step.distanceMeters
         lastDispatchedAtMs = nowMs
     }
 
@@ -170,6 +198,7 @@ class NavigationThrottleEngine {
         lastManeuver = null
         lastStreet = null
         lastThresholdMeters = null
+        lastDispatchedDistanceMeters = null
         lastDispatchedAtMs = 0L
         sameBucketRepeatCount = 0
     }
