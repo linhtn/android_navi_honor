@@ -13,7 +13,7 @@ object GoogleMapsParser {
     private val LEADING_DIST_REGEX = Regex("""^\d+(?:[.,]\d+)?\s*(?:m|km|ft)\s*[·\-•:,]?\s*""", RegexOption.IGNORE_CASE)
     private val ARRIVAL_LINE_REGEX = Regex("""(?:đến nơi lúc|arriving at|eta)\s*[^\n]*""", RegexOption.IGNORE_CASE)
     private val LEADING_ACTION_REGEX = Regex(
-        """^(?:rẽ\s+(?:phải|trái)|sang\s+(?:phải|trái)|chếch\s+(?:sang\s+)?(?:phải|trái)|giữ\s+bên\s+(?:phải|trái)|đi\s+làn\s+(?:phải|trái)|đi\s+thẳng|tiếp\s+tục|chạy\s+thẳng|về\s+hướng|hướng\s+về|đi\s+dọc\s+theo|dọc\s+theo|vòng\s+ngược\s+lại|quay\s+đầu|turn\s+(?:right|left)|slight\s+(?:right|left)|keep\s+(?:right|left)|head\s+\w+|continue\s+\w+|at the roundabout,?\s*take\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+exit|tại\s+vòng\s+xuyến,?\s*đi\s+theo\s+lối\s+ra\s+thứ\s+\d+)\s*(?:vào|theo|onto|toward|on|tại)?\s*""",
+        """^(?:(?:rẽ\s+(?:phải|trái)|sang\s+(?:phải|trái)|chếch\s+(?:sang\s+)?(?:phải|trái)|giữ\s+bên\s+(?:phải|trái)|đi\s+làn\s+(?:phải|trái)|đi\s+thẳng|tiếp\s+tục|chạy\s+thẳng|về\s+hướng|hướng\s+về|đi\s+dọc\s+theo|dọc\s+theo|vòng\s+ngược\s+lại|quay\s+đầu|turn\s+(?:right|left)|slight\s+(?:right|left)|keep\s+(?:right|left)|head\s+\w+|continue\s+\w+|at the roundabout,?\s*take\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+exit|tại\s+vòng\s+xuyến,?\s*đi\s+theo\s+lối\s+ra\s+thứ\s+\d+)\s*(?:vào|theo|onto|toward|on|tại)?\s*)+""",
         RegexOption.IGNORE_CASE
     )
 
