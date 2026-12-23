@@ -59,12 +59,12 @@ object GoogleMapsParser {
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("re phai", "sang phai", "ben phai", "turn right") -> {
+            combinedAscii.containsAny("re phai", "sang phai", "ben phai", "re gat phai", "qua phai", "turn right", "sharp right") -> {
                 maneuver = ManeuverType.TURN_RIGHT
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("re trai", "sang trai", "ben trai", "turn left") -> {
+            combinedAscii.containsAny("re trai", "sang trai", "ben trai", "re gat trai", "qua trai", "turn left", "sharp left") -> {
                 maneuver = ManeuverType.TURN_LEFT
                 source = "TEXT"
             }
@@ -94,7 +94,15 @@ object GoogleMapsParser {
         val arrivalLine = ARRIVAL_LINE_REGEX.find("$body\n${raw.bigText}\n$sub")?.value?.trim().orEmpty()
         val resolvedEta = sub.ifEmpty { arrivalLine }.ifEmpty { "Đang cập nhật" }
 
-        val rawStreetCandidate = body.ifEmpty { title }.ifEmpty { "Lộ trình hiện tại" }
+        // Newer Google Maps Android often puts "150 m · Rẽ phải vào Đ. Mễ Trì" in title
+        // and ONLY "Đến nơi lúc 7:58" in text. Prefer whichever field actually holds the street.
+        val bodyWithoutEta = body.replace(ARRIVAL_LINE_REGEX, "").trim()
+        val titleWithoutEta = title.replace(ARRIVAL_LINE_REGEX, "").trim()
+        val rawStreetCandidate = when {
+            bodyWithoutEta.isNotEmpty() && !LEADING_DIST_REGEX.replace(bodyWithoutEta, "").isBlank() -> bodyWithoutEta
+            titleWithoutEta.isNotEmpty() -> titleWithoutEta
+            else -> body.ifEmpty { title }.ifEmpty { "Lộ trình hiện tại" }
+        }
         val streetNoEta = rawStreetCandidate.replace(ARRIVAL_LINE_REGEX, "").trim()
         val streetNoDist = streetNoEta.replace(LEADING_DIST_REGEX, "").trim()
         val streetNoAction = streetNoDist.replace(LEADING_ACTION_REGEX, "").trim()

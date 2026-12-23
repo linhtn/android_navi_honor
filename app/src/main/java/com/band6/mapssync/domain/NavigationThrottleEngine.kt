@@ -14,7 +14,7 @@ class NavigationThrottleEngine {
     companion object {
         private const val WAKE_INTERVAL_MS = 10_000L
         private const val WAKE_ZONE_METERS = 120
-        private const val PASS_THROUGH_GUARD_MS = 1_500L
+        private const val PASS_THROUGH_GUARD_MS = 1_000L
     }
 
     fun matchThreshold(distanceMeters: Int?, settings: BridgeSettings): Int? {

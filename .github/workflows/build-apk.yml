@@ -51,14 +51,14 @@ jobs:
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
           gradle :app:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.9.apk
-          ls -lh Band6MapsSync-v1.0.9.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.10.apk
+          ls -lh Band6MapsSync-v1.0.10.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6MapsSync-v1.0.9-zip-archive
-          path: Band6MapsSync-v1.0.9.apk
+          name: Band6MapsSync-v1.0.10-zip-archive
+          path: Band6MapsSync-v1.0.10.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.9 >/dev/null 2>&1; then
-            gh release upload v1.0.9 Band6MapsSync-v1.0.9.apk --clobber
+          if gh release view v1.0.10 >/dev/null 2>&1; then
+            gh release upload v1.0.10 Band6MapsSync-v1.0.10.apk --clobber
           else
-            gh release create v1.0.9 Band6MapsSync-v1.0.9.apk \
-              --title "Band6 Maps Sync v1.0.9 (Pass-Through — Zero Missed Turns)" \
-              --notes "Khắc phục triệt để lỗi lọc hết thông báo đúng: đặt mặc định chế độ Đẩy ngay (PASS_THROUGH) — hễ Google Maps đổi hướng hoặc đổi mét là đẩy thẳng lên HONOR Band 6, chỉ chặn bản tin trùng lặp cùng khoảng cách khi dừng đèn đỏ; giữ nguyên cơ chế bắn tin mới trước rồi mới xóa tin cũ sau 150ms và tự kết nối lại listener."
+            gh release create v1.0.10 Band6MapsSync-v1.0.10.apk \
+              --title "Band6 Maps Sync v1.0.10 (Tested Title-Street Fix + Zero Missed Turns)" \
+              --notes "Đã audit & test mô phỏng toàn tuyến Google Maps VN: sửa lỗi lấy nhầm dòng 'Đến nơi lúc ...' làm tên đường khi Google Maps đặt hướng+tên đường trong title; mở rộng từ khóa (rẽ gắt/qua trái-phải); siết chống trùng burst xuống 1s; giữ mặc định Đẩy ngay (PASS_THROUGH) không lọc kép."
           fi
