@@ -144,4 +144,41 @@ class GoogleMapsParserTest {
         assertEquals(10, pushed)
         assertEquals(2, filtered)
     }
+
+    @Test
+    fun regressionTestForRealPhucXaScreenshotLogs() {
+        val engine = NavigationThrottleEngine()
+        val settings = BridgeSettings(alertPacing = AlertPacing.PASS_THROUGH)
+
+        // 1. "Đang định tuyến lại..." MUST be parsed as OFF_ROUTE and ALLOWED
+        val rerouteRaw = RawMapNotification("Đang định tuyến lại...", "Đến nơi lúc", "")
+        val rerouteStep = GoogleMapsParser.parse(rerouteRaw)
+        assertEquals(ManeuverType.OFF_ROUTE, rerouteStep.maneuver)
+        assertEquals("", rerouteStep.etaText)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(rerouteStep, settings, true, false, true, 1_000L).action)
+        engine.markDispatched(rerouteStep, settings, 1_000L)
+
+        // 2. "Hướng về Phúc Xá Mới" MUST be parsed as STRAIGHT and ALLOWED
+        val headTowardRaw = RawMapNotification("Hướng về Phúc Xá Mới", "Đến nơi lúc 20:43", "")
+        val headStep = GoogleMapsParser.parse(headTowardRaw)
+        assertEquals(ManeuverType.STRAIGHT, headStep.maneuver)
+        assertEquals("Phúc Xá Mới", headStep.streetName)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(headStep, settings, true, false, true, 2_000L).action)
+        engine.markDispatched(headStep, settings, 2_000L)
+
+        // 3. "57 P. Phúc Xá" with ETA "Đến nơi lúc 20:43" MUST NOT be dropped as non-navigation
+        val destAddrRaw = RawMapNotification("57 P. Phúc Xá", "Đến nơi lúc 20:43", "")
+        val destStep = GoogleMapsParser.parse(destAddrRaw)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(destStep, settings, true, false, true, 3_000L).action)
+        engine.markDispatched(destStep, settings, 3_000L)
+
+        // 4. Same "về hướng P. Phúc Xá" (null distance) after 35s silence MUST refresh
+        val turnRaw = RawMapNotification("Rẽ trái về hướng P. Phúc Xá", "Đến nơi lúc 20:43", "")
+        val turnStep = GoogleMapsParser.parse(turnRaw)
+        assertEquals(ManeuverType.TURN_LEFT, turnStep.maneuver)
+        assertEquals("P. Phúc Xá", turnStep.streetName)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(turnStep, settings, true, false, true, 4_000L).action)
+        engine.markDispatched(turnStep, settings, 4_000L)
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(turnStep, settings, true, false, true, 40_000L).action)
+    }
 }

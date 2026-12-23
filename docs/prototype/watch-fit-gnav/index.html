@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watch Fit GNav — Thiết kế &amp; Prototype Tương tác</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1120'/%3E%3Cpath d='M16 6l9 19-9-4-9 4z' fill='%2310B981'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+        </svg>
+      </div>
+      <div>
+        <h1>Watch Fit GNav <span class="pill-ver">Prototype v1.0</span></h1>
+        <p class="subtitle">Huawei Watch Fit 3 / 4 (408×480 HarmonyOS) · Wear Engine P2P · Xe máy + Ví QR</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="role-group" role="radiogroup" aria-label="Chọn vai trò thử nghiệm">
+        <span class="role-caption">Vai trò:</span>
+        <button type="button" class="role-btn" data-role="UNPAIRED" role="radio" aria-checked="false">Chưa ghép nối</button>
+        <button type="button" class="role-btn active" data-role="RIDER" role="radio" aria-checked="true">Người lái</button>
+        <button type="button" class="role-btn" data-role="DEV_TEST" role="radio" aria-checked="false">Dev / P2P</button>
+      </div>
+      <button type="button" id="btnToggleBt" class="btn-chip bt-ok" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+        </svg>
+        <span id="btStatusLabel">Bluetooth: Đã nối</span>
+      </button>
+      <button type="button" id="btnResetDemo" class="btn-chip" title="Khôi phục dữ liệu mẫu">Khôi phục mẫu</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Watch Fit 3/4 Hardware Simulator -->
+    <section class="watch-stage" aria-label="Mô phỏng màn hình Huawei Watch Fit 3/4">
+      <div class="stage-heading">
+        <h2>Màn hình đồng hồ (408 × 480)</h2>
+        <span id="vibeIndicator" class="vibe-pill">Rung: Chờ</span>
+      </div>
+
+      <div class="watch-hardware">
+        <div class="watch-strap strap-top" aria-hidden="true"></div>
+        <div class="watch-body">
+          <div class="watch-crown" aria-hidden="true" title="Núm xoay"></div>
+          <div class="watch-side-btn" id="watchSideBtn" role="button" tabindex="0" aria-label="Nút cạnh: Mở nhanh Ví QR"></div>
+          <div class="watch-screen" id="watchScreen">
+            <!-- Status header -->
+            <div class="watch-status-bar">
+              <span class="watch-app-dot" id="watchConnDot"></span>
+              <span class="watch-app-name">GNav</span>
+              <span class="watch-time" id="watchClock">18:40</span>
+            </div>
+
+            <!-- Watch screen dynamic content -->
+            <div class="watch-content" id="watchContent"></div>
+
+            <!-- Watch screen switcher dots / tabs -->
+            <div class="watch-pager" role="tablist" aria-label="Chuyển màn hình đồng hồ">
+              <button type="button" class="pager-btn active" data-watch-tab="NAV" role="tab" aria-selected="true">Chỉ dẫn</button>
+              <button type="button" class="pager-btn" data-watch-tab="MAP" role="tab" aria-selected="false">Mini-Map</button>
+              <button type="button" class="pager-btn" data-watch-tab="QR" role="tab" aria-selected="false">Ví QR</button>
+            </div>
+          </div>
+        </div>
+        <div class="watch-strap strap-bottom" aria-hidden="true"></div>
+      </div>
+
+      <p class="watch-hint">Mẹo: Bấm trực tiếp <strong>Chỉ dẫn / Mini-Map / Ví QR</strong> hoặc nút <strong>Đổi tuyến / Dừng</strong> ngay trên mặt đồng hồ để test lệnh P2P ngược về điện thoại.</p>
+
+      <div class="nfc-note-card">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <div>
+          <strong>Về thanh toán Google Pay / NFC:</strong> Watch Fit 3 quốc tế <em>không có NFC</em>; Watch Fit 4 có NFC nhưng bị khóa <strong>PCI-DSS &amp; quyền hệ thống</strong> nên không tự viết app quẹt thẻ như Google Pay được. Thay vào đó, mục <strong>Ví QR</strong> lưu <strong>VietQR / MoMo / thẻ gửi xe</strong> offline ngay trên cổ tay — an toàn &amp; làm được 100%.
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Companion Android App Controls -->
+    <section class="companion-panel" aria-label="Bảng điều khiển ứng dụng điện thoại">
+      <div class="panel-tabs" role="tablist" aria-label="Các mục ứng dụng điện thoại">
+        <button type="button" class="panel-tab active" data-panel="ROUTE" role="tab" aria-selected="true">Dẫn đường</button>
+        <button type="button" class="panel-tab" data-panel="QR" role="tab" aria-selected="false">Ví QR (<span id="qrCountBadge">3</span>/6)</button>
+        <button type="button" class="panel-tab" data-panel="SETTINGS" role="tab" aria-selected="false">Rung &amp; Cài đặt</button>
+        <button type="button" class="panel-tab" data-panel="P2P" id="tabP2P" role="tab" aria-selected="false">P2P JSON</button>
+      </div>
+
+      <!-- Toast banner -->
+      <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- Panel 1: Route & Navigation Simulator -->
+      <div class="panel-body" id="panel-ROUTE">
+        <div class="card">
+          <div class="card-head">
+            <h3>Hành trình mẫu (Xe máy — Valhalla)</h3>
+            <span class="state-badge" id="navStateBadge">PREVIEW</span>
+          </div>
+
+          <div class="route-cards" id="routeSelector"></div>
+
+          <div class="step-progress-box">
+            <div class="step-meta">
+              <span id="stepIndexText">Bước 1 / 6</span>
+              <span id="stepDetailText">Đ. Mễ Trì · 200 m</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="tripProgressFill" style="width: 15%"></div>
+            </div>
+          </div>
+
+          <div class="action-grid">
+            <button type="button" id="btnStartNav" class="btn btn-primary">Bắt đầu đi</button>
+            <button type="button" id="btnNextStep" class="btn btn-secondary">Bước kế tiếp</button>
+            <button type="button" id="btnAutoPlay" class="btn btn-outline">Tự chạy (2.5s)</button>
+            <button type="button" id="btnOffRoute" class="btn btn-warning">Giả lập lệch đường</button>
+            <button type="button" id="btnArrive" class="btn btn-outline">Đến đích</button>
+            <button type="button" id="btnStopNav" class="btn btn-danger">Dừng</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Kiểm thử nhanh các góc rẽ trên Watch Fit</h3>
+          </div>
+          <div class="chip-row" id="quickManeuverRow">
+            <button type="button" class="quick-chip" data-maneuver="TURN_RIGHT" data-dist="120" data-street="Đ. Nguyễn Trãi">Rẽ phải 120m</button>
+            <button type="button" class="quick-chip" data-maneuver="TURN_LEFT" data-dist="40" data-street="Đ. Mễ Trì">Rẽ trái 40m (Gấp)</button>
+            <button type="button" class="quick-chip" data-maneuver="ROUNDABOUT" data-dist="150" data-street="Lê Duẩn" data-exit="2">Vòng xuyến L2</button>
+            <button type="button" class="quick-chip" data-maneuver="U_TURN" data-dist="80" data-street="Trần Duy Hưng">Quay đầu 80m</button>
+            <button type="button" class="quick-chip" data-maneuver="STRAIGHT" data-dist="500" data-street="Phạm Hùng">Đi thẳng 500m</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Nhật ký đồng bộ gần nhất</h3>
+            <span class="muted" id="logCountText">0 sự kiện</span>
+          </div>
+          <ul class="event-log" id="eventLogList"></ul>
+        </div>
+      </div>
+
+      <!-- Panel 2: QR Wallet CRUD -->
+      <div class="panel-body hidden" id="panel-QR">
+        <div class="card">
+          <div class="card-head">
+            <h3>Ví QR / Thẻ thành viên (Offline trên cổ tay)</h3>
+            <label class="inline-switch" for="chkQrPin">
+              <input type="checkbox" id="chkQrPin" />
+              <span>Khóa PIN (1234)</span>
+            </label>
+          </div>
+          <div id="qrListContainer" class="qr-list"></div>
+        </div>
+
+        <div class="card" id="qrFormCard">
+          <div class="card-head">
+            <h3>Thêm thẻ QR mới</h3>
+            <span class="muted">Tối đa 6 thẻ · Chặn nhập số thẻ/CVV</span>
+          </div>
+          <form id="qrForm" novalidate>
+            <div class="form-row">
+              <label for="qrLabelInput">Tên thẻ (1–20 ký tự)</label>
+              <input type="text" id="qrLabelInput" maxlength="24" placeholder="VD: VietQR Techcombank" />
+            </div>
+            <div class="form-row">
+              <label for="qrTypeSelect">Loại thẻ</label>
+              <select id="qrTypeSelect">
+                <option value="VIETQR">VietQR (Chuyển khoản)</option>
+                <option value="EWALLET">Ví điện tử (MoMo / ZaloPay)</option>
+                <option value="PARKING">Vé / Thẻ gửi xe</option>
+                <option value="LOYALTY">Thành viên siêu thị / Gym</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="qrPayloadInput">Nội dung mã QR (text / link / EMVCo)</label>
+              <input type="text" id="qrPayloadInput" placeholder="VD: vietqr://tcb/1903xxxx/nguyen-van-a" />
+            </div>
+            <p id="qrFormError" class="form-error hidden" role="alert"></p>
+            <button type="submit" class="btn btn-primary" id="btnAddQr">Lưu &amp; đồng bộ sang Watch Fit</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Panel 3: Vibration & Display Settings -->
+      <div class="panel-body hidden" id="panel-SETTINGS">
+        <div class="card">
+          <h3>Nhịp rung trên cổ tay (API <code>vibrator.vibrate</code>)</h3>
+          <div class="form-row">
+            <label for="pacingSelect">Tần suất báo rẽ</label>
+            <select id="pacingSelect">
+              <option value="MINIMAL">Ít báo (150m → 50m)</option>
+              <option value="BALANCED" selected>Vừa đủ (200m → 100m → 50m — Khuyên dùng)</option>
+              <option value="FREQUENT">Liên tục (300 → 200 → 100 → 50 → 30m)</option>
+            </select>
+          </div>
+          <label class="checkbox-row" for="chkVibeStrong">
+            <input type="checkbox" id="chkVibeStrong" checked />
+            <span>Rung dồn 3 nhịp khi còn ≤ 50m (RẼ NGAY!)</span>
+          </label>
+          <label class="checkbox-row" for="chkAutoSwitchMap">
+            <input type="checkbox" id="chkAutoSwitchMap" checked />
+            <span>Tự đổi sang màu cam cảnh báo khi còn ≤ 50m</span>
+          </label>
+          <label class="checkbox-row" for="chkShowNext">
+            <input type="checkbox" id="chkShowNext" checked />
+            <span>Hiện thêm dòng "Sau đó: ..." (lượt rẽ tiếp theo)</span>
+          </label>
+        </div>
+
+        <div class="card">
+          <h3>Hướng dẫn cài đặt thực tế (khi code xong)</h3>
+          <ol class="setup-steps">
+            <li>Cài <strong>DevEco Studio</strong> để build app <code>WatchFit GNav</code> (Lite Wearable JS/ArkTS) cho Watch Fit 3 / 4.</li>
+            <li>Cài app Android <code>WatchFit GNav</code> (dùng lại engine <code>gnav</code> + <strong>HUAWEI Wear Engine SDK</strong>).</li>
+            <li>Cấp quyền kết nối thiết bị qua <strong>Huawei Health</strong> → mở app trên cổ tay để nhận chỉ dẫn đồ họa &amp; Mini-Map vector.</li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- Panel 4: Dev / P2P JSON Inspector -->
+      <div class="panel-body hidden" id="panel-P2P">
+        <div class="card">
+          <div class="card-head">
+            <h3>Gói JSON Wear Engine P2P cuối cùng</h3>
+            <span class="state-badge" id="p2pSizeBadge">0 B</span>
+          </div>
+          <pre class="json-view" id="p2pJsonView">{}</pre>
+          <p class="muted">Độ nhỏ gọn <strong>~180–350 bytes/gói</strong> giúp truyền Bluetooth tức thì, không tụt pin Watch Fit.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

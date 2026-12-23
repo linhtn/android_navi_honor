@@ -51,14 +51,14 @@ jobs:
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
           gradle :app:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.10.apk
-          ls -lh Band6MapsSync-v1.0.10.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.11.apk
+          ls -lh Band6MapsSync-v1.0.11.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6MapsSync-v1.0.10-zip-archive
-          path: Band6MapsSync-v1.0.10.apk
+          name: Band6MapsSync-v1.0.11-zip-archive
+          path: Band6MapsSync-v1.0.11.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.10 >/dev/null 2>&1; then
-            gh release upload v1.0.10 Band6MapsSync-v1.0.10.apk --clobber
+          if gh release view v1.0.11 >/dev/null 2>&1; then
+            gh release upload v1.0.11 Band6MapsSync-v1.0.11.apk --clobber
           else
-            gh release create v1.0.10 Band6MapsSync-v1.0.10.apk \
-              --title "Band6 Maps Sync v1.0.10 (Tested Title-Street Fix + Zero Missed Turns)" \
-              --notes "Đã audit & test mô phỏng toàn tuyến Google Maps VN: sửa lỗi lấy nhầm dòng 'Đến nơi lúc ...' làm tên đường khi Google Maps đặt hướng+tên đường trong title; mở rộng từ khóa (rẽ gắt/qua trái-phải); siết chống trùng burst xuống 1s; giữ mặc định Đẩy ngay (PASS_THROUGH) không lọc kép."
+            gh release create v1.0.11 Band6MapsSync-v1.0.11.apk \
+              --title "Band6 Maps Sync v1.0.11 (Real Screenshot Bugfixes)" \
+              --notes "Vá đúng 4 lỗi thực tế từ ảnh Nhật ký Google Maps VN: (1) nhận diện 'Đang định tuyến lại...' là OFF_ROUTE; (2) nhận diện 'Hướng về...' / 'về hướng...' là STRAIGHT và làm sạch tên đường; (3) không bỏ sót tin địa chỉ đích có giờ đến 'Tới 20:43'; (4) nhắc sáng Band 6 trong <=150m (tối đa 2 lần/10s) và tự làm mới nếu im lặng >=30s."
           fi

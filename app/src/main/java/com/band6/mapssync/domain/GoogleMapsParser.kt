@@ -13,7 +13,7 @@ object GoogleMapsParser {
     private val LEADING_DIST_REGEX = Regex("""^\d+(?:[.,]\d+)?\s*(?:m|km|ft)\s*[·\-•:,]?\s*""", RegexOption.IGNORE_CASE)
     private val ARRIVAL_LINE_REGEX = Regex("""(?:đến nơi lúc|arriving at|eta)\s*[^\n]*""", RegexOption.IGNORE_CASE)
     private val LEADING_ACTION_REGEX = Regex(
-        """^(?:rẽ\s+(?:phải|trái)|sang\s+(?:phải|trái)|chếch\s+(?:sang\s+)?(?:phải|trái)|giữ\s+bên\s+(?:phải|trái)|đi\s+làn\s+(?:phải|trái)|đi\s+thẳng|tiếp\s+tục|chạy\s+thẳng|vòng\s+ngược\s+lại|quay\s+đầu|turn\s+(?:right|left)|slight\s+(?:right|left)|keep\s+(?:right|left)|head\s+\w+|continue\s+\w+|at the roundabout,?\s*take\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+exit|tại\s+vòng\s+xuyến,?\s*đi\s+theo\s+lối\s+ra\s+thứ\s+\d+)\s*(?:vào|theo|onto|toward|on|tại)?\s*""",
+        """^(?:rẽ\s+(?:phải|trái)|sang\s+(?:phải|trái)|chếch\s+(?:sang\s+)?(?:phải|trái)|giữ\s+bên\s+(?:phải|trái)|đi\s+làn\s+(?:phải|trái)|đi\s+thẳng|tiếp\s+tục|chạy\s+thẳng|về\s+hướng|hướng\s+về|đi\s+dọc\s+theo|dọc\s+theo|vòng\s+ngược\s+lại|quay\s+đầu|turn\s+(?:right|left)|slight\s+(?:right|left)|keep\s+(?:right|left)|head\s+\w+|continue\s+\w+|at the roundabout,?\s*take\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+exit|tại\s+vòng\s+xuyến,?\s*đi\s+theo\s+lối\s+ra\s+thứ\s+\d+)\s*(?:vào|theo|onto|toward|on|tại)?\s*""",
         RegexOption.IGNORE_CASE
     )
 
@@ -33,7 +33,7 @@ object GoogleMapsParser {
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("chech lo trinh", "dang tim duong", "rerouting", "off route") -> {
+            combinedAscii.containsAny("chech lo trinh", "dang tim duong", "dang dinh tuyen", "dinh tuyen lai", "rerouting", "off route") -> {
                 maneuver = ManeuverType.OFF_ROUTE
                 source = "TEXT"
             }
@@ -69,7 +69,7 @@ object GoogleMapsParser {
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("di thang", "chay thang", "tiep tuc", "di ve huong", "continue straight", "head ") -> {
+            combinedAscii.containsAny("di thang", "chay thang", "tiep tuc", "di ve huong", "huong ve", "ve huong", "di doc theo", "doc theo", "continue straight", "head ") -> {
                 maneuver = ManeuverType.STRAIGHT
                 source = "TEXT"
             }
@@ -92,7 +92,13 @@ object GoogleMapsParser {
             ?: parseDistanceMeters(sub)
 
         val arrivalLine = ARRIVAL_LINE_REGEX.find("$body\n${raw.bigText}\n$sub")?.value?.trim().orEmpty()
-        val resolvedEta = sub.ifEmpty { arrivalLine }.ifEmpty { "Đang cập nhật" }
+        val hasTimeDigit = Regex("""\d{1,2}:\d{2}|\d+\s*(?:phút|p|min)""", RegexOption.IGNORE_CASE)
+            .containsMatchIn("$sub $arrivalLine")
+        val resolvedEta = when {
+            sub.isNotEmpty() -> sub
+            arrivalLine.isNotEmpty() && hasTimeDigit -> arrivalLine
+            else -> ""
+        }
 
         // Newer Google Maps Android often puts "150 m · Rẽ phải vào Đ. Mễ Trì" in title
         // and ONLY "Đến nơi lúc 7:58" in text. Prefer whichever field actually holds the street.

@@ -13,8 +13,10 @@ class NavigationThrottleEngine {
 
     companion object {
         private const val WAKE_INTERVAL_MS = 10_000L
-        private const val WAKE_ZONE_METERS = 120
+        private const val WAKE_ZONE_METERS = 150
         private const val PASS_THROUGH_GUARD_MS = 1_000L
+        private const val PASS_THROUGH_MAX_WAKE_REPEATS = 2
+        private const val STALE_REFRESH_MS = 30_000L
     }
 
     fun matchThreshold(distanceMeters: Int?, settings: BridgeSettings): Int? {
@@ -75,8 +77,9 @@ class NavigationThrottleEngine {
 
         val bucket = matchThreshold(step.distanceMeters, settings)
 
-        // Ignore obvious non-navigation junk with no maneuver and no distance
-        if (step.maneuver == ManeuverType.UNKNOWN && step.distanceMeters == null) {
+        // Ignore only genuine non-navigation junk (no maneuver, no distance, AND no arrival ETA)
+        val hasEta = step.etaText.isNotBlank() && step.etaText != "Đang cập nhật"
+        if (step.maneuver == ManeuverType.UNKNOWN && step.distanceMeters == null && !hasEta) {
             return ThrottleDecision(
                 action = ThrottleAction.FILTERED,
                 reason = "Bỏ qua thông báo không phải chỉ đường"
@@ -98,8 +101,8 @@ class NavigationThrottleEngine {
         val currentDist = step.distanceMeters
 
         // PASS_THROUGH mode (default for Google Maps Sync):
-        // Google Maps already throttles its own notifications. Forward every genuine
-        // distance or turn change immediately, and only suppress identical red-light duplicates.
+        // Forward every genuine change immediately, plus keep Band 6 awake in approach zone (<=150m)
+        // and refresh if the same turn sits unchanged for >= 30s.
         if (settings.alertPacing == AlertPacing.PASS_THROUGH) {
             if (currentDist != null && currentDist != lastDispatchedDistanceMeters) {
                 val isCritical = currentDist <= 100
@@ -114,6 +117,25 @@ class NavigationThrottleEngine {
                 return ThrottleDecision(
                     action = ThrottleAction.ALLOW,
                     reason = "Đẩy ngay ($prev${currentDist}m)",
+                    matchedThresholdMeters = bucket
+                )
+            }
+            if (
+                currentDist != null &&
+                currentDist <= WAKE_ZONE_METERS &&
+                elapsedMs >= WAKE_INTERVAL_MS &&
+                sameBucketRepeatCount < PASS_THROUGH_MAX_WAKE_REPEATS
+            ) {
+                return ThrottleDecision(
+                    action = ThrottleAction.ALLOW,
+                    reason = "Nhắc sáng Band 6 (${currentDist}m, lần ${sameBucketRepeatCount + 1}/$PASS_THROUGH_MAX_WAKE_REPEATS)",
+                    matchedThresholdMeters = bucket
+                )
+            }
+            if (lastDispatchedAtMs > 0L && elapsedMs >= STALE_REFRESH_MS) {
+                return ThrottleDecision(
+                    action = ThrottleAction.ALLOW,
+                    reason = "Cập nhật lại sau ${elapsedMs / 1000}s im lặng",
                     matchedThresholdMeters = bucket
                 )
             }
