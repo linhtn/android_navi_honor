@@ -40,7 +40,7 @@ data class BridgeRuntimeState(
 
 object BridgeStateHolder {
 
-    private const val MAX_LOGS = 50
+    private const val MAX_LOGS = 200
     private val throttleEngine = NavigationThrottleEngine()
     private val logIdSeq = AtomicLong(1L)
     private val timeFormatter = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
@@ -132,6 +132,32 @@ object BridgeStateHolder {
 
     fun clearLogs() {
         _state.update { it.copy(logs = emptyList(), pushedCount = 0, filteredCount = 0) }
+    }
+
+    fun exportDebugReport(context: Context): String {
+        val st = _state.value
+        val settings = SettingsRepository.settings.value
+        val listenerOk = PermissionHelper.isNotificationListenerEnabled(context)
+        val notifOk = PermissionHelper.isPostNotificationsGranted(context)
+        val batteryOk = PermissionHelper.isIgnoringBatteryOptimizations(context)
+
+        val sb = StringBuilder()
+        sb.appendLine("=== BAND6 MAPS SYNC DEBUG LOG ===")
+        sb.appendLine("Time: ${timeFormatter.format(Date())}")
+        sb.appendLine("Pacing: ${settings.alertPacing.name} | Cooldown: ${settings.minCooldownSeconds}s | Style: ${settings.displayStyle.name}")
+        sb.appendLine("Perms: listener=$listenerOk, postNotif=$notifOk, batteryIgnored=$batteryOk")
+        sb.appendLine("Stats: pushed=${st.pushedCount}, filtered=${st.filteredCount}, logs=${st.logs.size}")
+        sb.appendLine("---------------------------------")
+        st.logs.reversed().forEach { entry ->
+            val bodyOneLine = entry.bandBody.replace("\n", " / ")
+            sb.appendLine("[${entry.timestampText}] ${entry.action.name} (${entry.source})")
+            if (entry.rawTitle.isNotEmpty() || entry.rawText.isNotEmpty() || entry.rawSubText.isNotEmpty() || entry.rawBigText.isNotEmpty()) {
+                sb.appendLine("  RAW: t=\"${entry.rawTitle}\" | x=\"${entry.rawText}\" | sub=\"${entry.rawSubText}\" | big=\"${entry.rawBigText}\" | icon=${entry.iconHint}")
+            }
+            sb.appendLine("  BAND: \"${entry.bandTitle}\" :: \"$bodyOneLine\"")
+            sb.appendLine("  REASON: ${entry.reason}")
+        }
+        return sb.toString().trim()
     }
 
     fun scheduleDelayedTest(
@@ -237,7 +263,12 @@ object BridgeStateHolder {
             source = parsed.source,
             bandTitle = payload.title,
             bandBody = payload.body,
-            reason = finalReason
+            reason = finalReason,
+            rawTitle = raw.title,
+            rawText = raw.text,
+            rawSubText = raw.subText,
+            rawBigText = raw.bigText,
+            iconHint = raw.iconHint.name
         )
 
         _state.update { prev ->

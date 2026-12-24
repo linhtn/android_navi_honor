@@ -164,7 +164,8 @@ private fun Band6MainApp(
                     onClearLogs = {
                         BridgeStateHolder.clearLogs()
                         showMessage("Đã xóa nhật ký")
-                    }
+                    },
+                    onShowMessage = showMessage
                 )
 
                 AppTab.SETTINGS -> SettingsScreen(

@@ -1,20 +1,31 @@
 package com.band6.mapssync.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,13 +37,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.band6.mapssync.data.BridgeStateHolder
 import com.band6.mapssync.domain.DispatchLogEntry
 import com.band6.mapssync.domain.ThrottleAction
 import com.band6.mapssync.ui.theme.AccentDanger
 import com.band6.mapssync.ui.theme.AccentGreen
+import com.band6.mapssync.ui.theme.AccentInfo
 import com.band6.mapssync.ui.theme.AccentWarning
 import com.band6.mapssync.ui.theme.BorderSubtle
 import com.band6.mapssync.ui.theme.SurfaceDark
@@ -49,8 +63,10 @@ private enum class LogFilter(val label: String, val match: ThrottleAction?) {
 @Composable
 fun LogsScreen(
     logs: List<DispatchLogEntry>,
-    onClearLogs: () -> Unit
+    onClearLogs: () -> Unit,
+    onShowMessage: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     var selectedFilter by remember { mutableStateOf(LogFilter.ALL) }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -82,8 +98,24 @@ fun LogsScreen(
                 fontWeight = FontWeight.Bold
             )
             if (logs.isNotEmpty()) {
-                TextButton(onClick = onClearLogs) {
-                    Text("Xóa hết", color = AccentDanger)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = {
+                            val report = BridgeStateHolder.exportDebugReport(context)
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Band6MapsSyncLog", report))
+                            onShowMessage("Đã copy ${logs.size} dòng log gốc — dán vào chat để debug!")
+                        },
+                        border = BorderStroke(1.dp, AccentInfo.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentInfo)
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Copy log", fontSize = 12.sp)
+                    }
+                    TextButton(onClick = onClearLogs) {
+                        Text("Xóa hết", color = AccentDanger)
+                    }
                 }
             }
         }

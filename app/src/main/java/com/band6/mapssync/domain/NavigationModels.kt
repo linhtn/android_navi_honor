@@ -140,5 +140,10 @@ data class DispatchLogEntry(
     val source: String,
     val bandTitle: String,
     val bandBody: String,
-    val reason: String
+    val reason: String,
+    val rawTitle: String = "",
+    val rawText: String = "",
+    val rawSubText: String = "",
+    val rawBigText: String = "",
+    val iconHint: String = ""
 )
