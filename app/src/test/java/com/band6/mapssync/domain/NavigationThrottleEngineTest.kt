@@ -12,27 +12,33 @@ class NavigationThrottleEngineTest {
     private val customSettings = BridgeSettings(alertPacing = AlertPacing.CUSTOM, minCooldownSeconds = 3)
 
     @Test
-    fun passThroughForwardsEveryDistanceChangeAndBlocksExactDuplicates() {
+    fun passThroughForwardsSpacedUpdatesAndStopsMillisecondBursts() {
         val engine = NavigationThrottleEngine()
         val s200 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 200, "Mễ Trì", "5p", "TEXT")
         val s150 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 150, "Mễ Trì", "5p", "TEXT")
         val s100 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 100, "Mễ Trì", "4p", "TEXT")
+        val s90 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 90, "Mễ Trì", "4p", "TEXT")
         val s50 = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 50, "Mễ Trì", "4p", "TEXT")
 
         assertEquals(ThrottleAction.ALLOW, engine.evaluate(s200, passThroughSettings, true, false, true, nowMs = 1_000L).action)
         engine.markDispatched(s200, passThroughSettings, nowMs = 1_000L)
 
-        // Exact duplicate at red light -> filtered
-        assertEquals(ThrottleAction.FILTERED, engine.evaluate(s200, passThroughSettings, true, false, true, nowMs = 10_000L).action)
+        // Exact duplicate inside 10s -> filtered
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(s200, passThroughSettings, true, false, true, nowMs = 6_000L).action)
 
-        // Google Maps steps to 150m -> ALLOWED immediately (not swallowed by 200m bucket!)
+        // Google Maps steps to 150m after 3s -> ALLOWED immediately
         assertEquals(ThrottleAction.ALLOW, engine.evaluate(s150, passThroughSettings, true, false, true, nowMs = 4_000L).action)
         engine.markDispatched(s150, passThroughSettings, nowMs = 4_000L)
 
-        // 100m & 50m -> ALLOWED immediately even back-to-back
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s100, passThroughSettings, true, false, true, nowMs = 4_500L).action)
-        engine.markDispatched(s100, passThroughSettings, nowMs = 4_500L)
-        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s50, passThroughSettings, true, false, true, nowMs = 5_000L).action)
+        // 100m after 2s -> ALLOWED
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s100, passThroughSettings, true, false, true, nowMs = 6_000L).action)
+        engine.markDispatched(s100, passThroughSettings, nowMs = 6_000L)
+
+        // Millisecond backlog burst (100m -> 90m in 5ms!) -> FILTERED so Huawei Health doesn't choke!
+        assertEquals(ThrottleAction.FILTERED, engine.evaluate(s90, passThroughSettings, true, false, true, nowMs = 6_005L).action)
+
+        // 50m after 1.5s -> ALLOWED
+        assertEquals(ThrottleAction.ALLOW, engine.evaluate(s50, passThroughSettings, true, false, true, nowMs = 7_500L).action)
     }
 
     @Test

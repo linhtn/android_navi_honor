@@ -103,13 +103,13 @@ class NavigationThrottleEngine {
         // PASS_THROUGH mode (default for Google Maps Sync):
         // Forward every genuine change immediately, plus keep Band 6 awake in approach zone (<=150m)
         // and refresh if the same turn sits unchanged for >= 30s.
+        // Always guard against millisecond backlog dumps (< 1s) so Huawei Health never chokes.
         if (settings.alertPacing == AlertPacing.PASS_THROUGH) {
             if (currentDist != null && currentDist != lastDispatchedDistanceMeters) {
-                val isCritical = currentDist <= 100
-                if (!bypassCooldown && !isCritical && lastDispatchedAtMs > 0L && elapsedMs < PASS_THROUGH_GUARD_MS) {
+                if (!bypassCooldown && lastDispatchedAtMs > 0L && elapsedMs < PASS_THROUGH_GUARD_MS) {
                     return ThrottleDecision(
                         action = ThrottleAction.FILTERED,
-                        reason = "Chống trùng burst (${elapsedMs}ms)",
+                        reason = "Chống burst Google Maps (${elapsedMs}ms)",
                         matchedThresholdMeters = bucket
                     )
                 }

@@ -43,7 +43,7 @@ object BridgeStateHolder {
     private const val MAX_LOGS = 200
     private val throttleEngine = NavigationThrottleEngine()
     private val logIdSeq = AtomicLong(1L)
-    private val timeFormatter = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val timeFormatter = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _state = MutableStateFlow(BridgeRuntimeState())

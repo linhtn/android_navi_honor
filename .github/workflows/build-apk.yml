@@ -51,14 +51,14 @@ jobs:
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
           gradle :app:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.12.apk
-          ls -lh Band6MapsSync-v1.0.12.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.13.apk
+          ls -lh Band6MapsSync-v1.0.13.apk
 
       - name: Upload APK archive artifact (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6MapsSync-v1.0.12-zip-archive
-          path: Band6MapsSync-v1.0.12.apk
+          name: Band6MapsSync-v1.0.13-zip-archive
+          path: Band6MapsSync-v1.0.13.apk
           if-no-files-found: error
 
       - name: Publish direct APK via GitHub Release
@@ -66,10 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.12 >/dev/null 2>&1; then
-            gh release upload v1.0.12 Band6MapsSync-v1.0.12.apk --clobber
+          if gh release view v1.0.13 >/dev/null 2>&1; then
+            gh release upload v1.0.13 Band6MapsSync-v1.0.13.apk --clobber
           else
-            gh release create v1.0.12 Band6MapsSync-v1.0.12.apk \
-              --title "Band6 Maps Sync v1.0.12 (1-Tap Copy Raw Route Log)" \
-              --notes "Thêm nút 'Copy log' ngay trong tab Nhật ký: xuất toàn bộ thông báo gốc Google Maps (title/text/subText/bigText/iconHint) + quyết định ALLOW/FILTERED/BLOCKED + lý do + trạng thái quyền/cài đặt (tối đa 200 dòng) để dán thẳng vào chat debug chính xác 100%."
+            gh release create v1.0.13 Band6MapsSync-v1.0.13.apk \
+              --title "Band6 Maps Sync v1.0.13 (Stop Burst Flood Choking Huawei Health)" \
+              --notes "Khắc phục nguyên nhân gốc phát hiện từ Debug Log thật (Google Maps xả 60+ thông báo dồn trong 15ms khiến Huawei/Honor Health nghẽn & bỏ rơi tin): thêm bộ gom coalescer 250ms chỉ đẩy tin mới nhất khi có burst; áp guard 1s cho cả mốc <=100m trong PASS_THROUGH; log timestamp chi tiết đến ms."
           fi

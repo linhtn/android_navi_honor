@@ -23,6 +23,7 @@ import com.band6.mapssync.domain.UrgencyLevel
 import com.band6.mapssync.util.PermissionHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -33,12 +34,17 @@ object Band6NotificationEmitter {
     const val CHANNEL_ID = "band6_turn_alerts_v2"
     private const val LEGACY_CHANNEL_ID = "band6_turn_alerts"
     private const val BASE_NOTIFICATION_ID = 4200
-    private const val CANCEL_BEFORE_NOTIFY_DELAY_MS = 80L
     private const val AUTO_DISMISS_DELAY_MS = 8000L
+    private const val BURST_WINDOW_MS = 1_500L
+    private const val COALESCE_DELAY_MS = 250L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val nextId = AtomicInteger(BASE_NOTIFICATION_ID)
     private var lastNotificationId: Int = -1
+    private var lastEmitAtMs: Long = 0L
+    private var pendingJob: Job? = null
+    private var pendingPayload: Band6Payload? = null
+    private var pendingAutoDismiss: Boolean = false
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -70,6 +76,36 @@ object Band6NotificationEmitter {
         val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return false
 
+        // If idle (>= 1.5s since last push), emit IMMEDIATELY (0ms delay).
+        // If Google Maps bursts dozens of queued updates in milliseconds, coalesce them
+        // and send ONLY the latest alert after 250ms so Huawei/Honor Health never chokes.
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - lastEmitAtMs >= BURST_WINDOW_MS && pendingJob?.isActive != true) {
+            lastEmitAtMs = nowMs
+            postNotificationNow(appContext, nm, payload, autoDismissOnPhone)
+        } else {
+            pendingPayload = payload
+            pendingAutoDismiss = autoDismissOnPhone
+            if (pendingJob?.isActive != true) {
+                pendingJob = scope.launch {
+                    delay(COALESCE_DELAY_MS)
+                    val latest = pendingPayload ?: return@launch
+                    val dismiss = pendingAutoDismiss
+                    pendingPayload = null
+                    lastEmitAtMs = System.currentTimeMillis()
+                    postNotificationNow(appContext, nm, latest, dismiss)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun postNotificationNow(
+        appContext: Context,
+        nm: NotificationManager,
+        payload: Band6Payload,
+        autoDismissOnPhone: Boolean
+    ) {
         val openAppIntent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -104,8 +140,6 @@ object Band6NotificationEmitter {
             .setContentIntent(contentIntent)
             .build()
 
-        // Post the NEW alert FIRST so Huawei/Honor Health catches every push reliably,
-        // then clean up the previous notification shortly after so nothing collides.
         val previousId = lastNotificationId
         val newId = nextId.incrementAndGet()
         lastNotificationId = newId
@@ -122,7 +156,6 @@ object Band6NotificationEmitter {
                 nm.cancel(newId)
             }
         }
-        return true
     }
 
     fun clearAll(context: Context) {
