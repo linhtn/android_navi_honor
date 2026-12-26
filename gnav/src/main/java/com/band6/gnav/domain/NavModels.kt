@@ -55,6 +55,11 @@ enum class CompanionApp(val displayName: String) {
     HONOR_HEALTH("Honor Health")
 }
 
+enum class MotorbikeRouteStyle(val label: String, val subtitle: String) {
+    BALANCED_MAIN("Đường lớn mượt (Khuyên dùng)", "Ưu tiên đường lớn dễ đi, hạn chế bẻ vào ngõ nhỏ"),
+    SHORTCUT_ALLEY("Luồn ngõ ngắn nhất", "Đi tắt ngõ thông để rút ngắn quãng đường")
+}
+
 enum class AlertPacing(
     val label: String,
     val subtitle: String,
@@ -118,6 +123,7 @@ data class Band6Payload(
 data class GNavSettings(
     val mapTheme: MapTheme = MapTheme.LIGHT_VOYAGER,
     val travelMode: TravelMode = TravelMode.MOTORBIKE,
+    val motorbikeRouteStyle: MotorbikeRouteStyle = MotorbikeRouteStyle.BALANCED_MAIN,
     val displayStyle: DisplayStyle = DisplayStyle.SIMPLE_CLEAR,
     val alertPacing: AlertPacing = AlertPacing.BALANCED,
     val cooldownSeconds: Int = 6,

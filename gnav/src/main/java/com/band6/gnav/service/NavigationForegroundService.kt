@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import com.band6.gnav.data.NavigationSessionManager
+import com.band6.gnav.domain.GeoMath
 import com.band6.gnav.domain.LatLng
 import com.band6.gnav.util.PermissionHelper
 
@@ -25,10 +26,14 @@ class NavigationForegroundService : Service(), LocationListener {
         const val ACTION_STOP = "com.band6.gnav.action.STOP_NAV"
         private const val HIGH_ACCURACY_FRESH_WINDOW_MS = 8_000L
         private const val WAKE_LOCK_TIMEOUT_MS = 3L * 60L * 60L * 1000L
+        private const val MAX_ACCEPTED_ACCURACY_METERS = 45f
+        private const val MIN_BEARING_DISPLACEMENT_METERS = 8.0
     }
 
     private var locationManager: LocationManager? = null
     private var lastHighAccuracyFixMs: Long = 0L
+    private var lastAcceptedLocation: LatLng? = null
+    private var lastValidBearing: Float = 0f
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -123,10 +128,31 @@ class NavigationForegroundService : Service(), LocationListener {
         if (isHighAccuracyProvider) {
             lastHighAccuracyFixMs = now
         }
+
+        // Ignore noisy urban GPS spikes (> 45m) once we already have a lock, preventing false reroutes
+        if (location.hasAccuracy() && location.accuracy > MAX_ACCEPTED_ACCURACY_METERS && lastAcceptedLocation != null) {
+            return
+        }
+
+        val currentLoc = LatLng(location.latitude, location.longitude)
+        val computedBearing = when {
+            location.hasBearing() && location.bearing > 0f && (!location.hasSpeed() || location.speed >= 1.5f) -> {
+                lastValidBearing = location.bearing
+                location.bearing
+            }
+            lastAcceptedLocation != null && GeoMath.distanceMeters(lastAcceptedLocation!!, currentLoc) >= MIN_BEARING_DISPLACEMENT_METERS -> {
+                val b = GeoMath.bearingDegrees(lastAcceptedLocation!!, currentLoc)
+                lastValidBearing = b
+                b
+            }
+            else -> lastValidBearing
+        }
+        lastAcceptedLocation = currentLoc
+
         NavigationSessionManager.onGpsLocation(
             context = this,
-            loc = LatLng(location.latitude, location.longitude),
-            bearing = if (location.hasBearing()) location.bearing else 0f,
+            loc = currentLoc,
+            bearing = computedBearing,
             accuracy = if (location.hasAccuracy()) location.accuracy else null
         )
     }

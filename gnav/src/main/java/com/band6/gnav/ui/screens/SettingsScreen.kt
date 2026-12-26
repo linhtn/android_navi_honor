@@ -39,6 +39,7 @@ import com.band6.gnav.domain.CompanionApp
 import com.band6.gnav.domain.DisplayStyle
 import com.band6.gnav.domain.GNavSettings
 import com.band6.gnav.domain.MapTheme
+import com.band6.gnav.domain.MotorbikeRouteStyle
 import com.band6.gnav.domain.TravelMode
 import com.band6.gnav.ui.theme.AccentDanger
 import com.band6.gnav.ui.theme.AccentEmerald
@@ -134,6 +135,23 @@ fun SettingsScreen(
                             label = { Text(mode.label) }
                         )
                     }
+                }
+                if (settings.travelMode == TravelMode.MOTORBIKE) {
+                    Text("Kiểu chọn đường xe máy", color = TextMuted, fontSize = 12.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MotorbikeRouteStyle.entries.forEach { style ->
+                            FilterChip(
+                                selected = settings.motorbikeRouteStyle == style,
+                                onClick = { SettingsRepository.updateSettings { it.copy(motorbikeRouteStyle = style) } },
+                                label = { Text(style.label) }
+                            )
+                        }
+                    }
+                    Text(
+                        text = settings.motorbikeRouteStyle.subtitle,
+                        color = TextMuted,
+                        fontSize = 11.5.sp
+                    )
                 }
                 ToggleRow(
                     title = "Giữ sáng màn hình khi dẫn đường",

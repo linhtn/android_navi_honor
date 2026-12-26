@@ -358,6 +358,7 @@ fun MapScreen(
                         .padding(12.dp),
                     session = session,
                     travelMode = settings.travelMode,
+                    motorbikeStyleLabel = settings.motorbikeRouteStyle.label,
                     onModeSelected = { NavigationSessionManager.changeTravelMode(context, it) },
                     onRouteSelected = { NavigationSessionManager.selectRouteIndex(it) },
                     onStartReal = {
@@ -553,6 +554,7 @@ private fun RoutePreviewSheet(
     modifier: Modifier = Modifier,
     session: NavSessionState,
     travelMode: TravelMode,
+    motorbikeStyleLabel: String,
     onModeSelected: (TravelMode) -> Unit,
     onRouteSelected: (Int) -> Unit,
     onStartReal: () -> Unit,
@@ -612,7 +614,7 @@ private fun RoutePreviewSheet(
 
             if (travelMode == TravelMode.MOTORBIKE) {
                 Text(
-                    text = "Xe máy · Ưu tiên đường ngắn/ngõ thông, tự tránh cao tốc",
+                    text = "Xe máy · $motorbikeStyleLabel · tự tránh cao tốc",
                     color = AccentEmerald,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium

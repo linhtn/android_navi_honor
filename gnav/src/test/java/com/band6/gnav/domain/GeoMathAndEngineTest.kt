@@ -87,4 +87,47 @@ class GeoMathAndEngineTest {
         val matched = GpsNavigationEngine.findMatchingAlternativeRouteIndex(riderOnAlt, listOf(r1, r2), 0)
         assertEquals(1, matched)
     }
+
+    @Test
+    fun findMatchingAlternativeRouteSnapsWithin35mUrbanRadius() {
+        val r1 = sampleRoute()
+        val altP0 = LatLng(21.0280, 105.8500)
+        val altP1 = LatLng(21.0295, 105.8500)
+        val altP2 = LatLng(21.0300, 105.8520)
+        val r2 = NavRoute(
+            id = 1,
+            summary = "Đường song song",
+            totalDistanceMeters = 450.0,
+            totalDurationSeconds = 70.0,
+            geometry = listOf(altP0, altP1, altP2),
+            steps = emptyList()
+        )
+        val riderSlightlyOffAlt = LatLng(21.0295, 105.8503) // ~31m from r2 (<35m), ~160m from r1
+        val matched = GpsNavigationEngine.findMatchingAlternativeRouteIndex(riderSlightlyOffAlt, listOf(r1, r2), 0)
+        assertEquals(1, matched)
+    }
+
+    @Test
+    fun engineSkipsAheadWhenRiderTakesShortcutToLaterStep() {
+        val p0 = LatLng(21.0280, 105.8500)
+        val p1 = LatLng(21.0280, 105.8520)
+        val p2 = LatLng(21.0290, 105.8520)
+        val p3 = LatLng(21.0290, 105.8540)
+        val p4 = LatLng(21.0310, 105.8540)
+        val steps = listOf(
+            RouteStep(0, ManeuverType.START, "Đường A", 207.0, 30.0, p0, listOf(p0, p1)),
+            RouteStep(1, ManeuverType.TURN_LEFT, "Đường B", 111.0, 18.0, p1, listOf(p1, p2)),
+            RouteStep(2, ManeuverType.TURN_RIGHT, "Đường C", 207.0, 30.0, p2, listOf(p2, p3)),
+            RouteStep(3, ManeuverType.TURN_LEFT, "Đường D", 222.0, 35.0, p3, listOf(p3, p4)),
+            RouteStep(4, ManeuverType.ARRIVE, "Đích", 0.0, 0.0, p4, listOf(p4))
+        )
+        val route = NavRoute(0, "Đường A", 747.0, 113.0, listOf(p0, p1, p2, p3, p4), steps)
+        val engine = GpsNavigationEngine(route)
+
+        // Rider cuts diagonally straight onto Đường C (step 2), skipping step 1
+        val progress = engine.update(LatLng(21.0290, 105.8530))
+        assertEquals(2, progress.currentStepIndex)
+        assertEquals("Đường D", progress.nextStep?.streetName)
+        assertFalse(progress.offRoute)
+    }
 }

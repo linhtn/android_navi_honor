@@ -144,12 +144,27 @@ object Band6NotificationEmitter {
         val newId = nextId.incrementAndGet()
         lastNotificationId = newId
 
+        val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val wakeLock = pm?.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "Band6MapsSync::EmitWakeLock"
+        )?.apply {
+            setReferenceCounted(false)
+            runCatching { acquire(2_000L) }
+        }
+
         nm.notify(newId, notification)
 
         scope.launch {
-            if (previousId > 0 && previousId != newId) {
-                delay(150L)
-                nm.cancel(previousId)
+            try {
+                if (previousId > 0 && previousId != newId) {
+                    delay(150L)
+                    nm.cancel(previousId)
+                }
+            } finally {
+                runCatching {
+                    if (wakeLock?.isHeld == true) wakeLock.release()
+                }
             }
             if (autoDismissOnPhone) {
                 delay(AUTO_DISMISS_DELAY_MS)

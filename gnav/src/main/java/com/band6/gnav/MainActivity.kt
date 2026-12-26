@@ -2,6 +2,8 @@ package com.band6.gnav
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.location.Location
@@ -296,6 +298,12 @@ private fun GNavMainApp(
                             NavigationSessionManager.scheduleDelayedTest(activity)
                             showMessage("Hãy khóa màn hình — sẽ đẩy lên Band 6 sau 5 giây!")
                         }
+                    },
+                    onCopyLogs = {
+                        val report = NavigationSessionManager.buildDebugReport(activity)
+                        val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("Band6GNavDebugLog", report))
+                        showMessage("Đã copy ${session.logs.size} dòng Debug Log!")
                     },
                     onClearLogs = {
                         NavigationSessionManager.clearLogs()

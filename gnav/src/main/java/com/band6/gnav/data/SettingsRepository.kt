@@ -8,6 +8,7 @@ import com.band6.gnav.domain.DisplayStyle
 import com.band6.gnav.domain.GNavSettings
 import com.band6.gnav.domain.LatLng
 import com.band6.gnav.domain.MapTheme
+import com.band6.gnav.domain.MotorbikeRouteStyle
 import com.band6.gnav.domain.PlaceResult
 import com.band6.gnav.domain.TravelMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ object SettingsRepository {
     private const val PREFS_NAME = "band6_gnav_prefs"
     private const val KEY_MAP_THEME = "map_theme"
     private const val KEY_TRAVEL_MODE = "travel_mode"
+    private const val KEY_MOTORBIKE_STYLE = "motorbike_route_style"
     private const val KEY_DISPLAY_STYLE = "display_style"
     private const val KEY_ALERT_PACING = "alert_pacing"
     private const val KEY_COOLDOWN_SEC = "cooldown_sec"
@@ -54,6 +56,7 @@ object SettingsRepository {
         prefs?.edit()?.apply {
             putString(KEY_MAP_THEME, next.mapTheme.name)
             putString(KEY_TRAVEL_MODE, next.travelMode.name)
+            putString(KEY_MOTORBIKE_STYLE, next.motorbikeRouteStyle.name)
             putString(KEY_DISPLAY_STYLE, next.displayStyle.name)
             putString(KEY_ALERT_PACING, next.alertPacing.name)
             putInt(KEY_COOLDOWN_SEC, next.cooldownSeconds.coerceIn(2, 20))
@@ -134,10 +137,14 @@ object SettingsRepository {
             ?.let { runCatching { CompanionApp.valueOf(it) }.getOrNull() } ?: CompanionApp.HUAWEI_HEALTH
         val alertPacing = sp.getString(KEY_ALERT_PACING, null)
             ?.let { runCatching { AlertPacing.valueOf(it) }.getOrNull() } ?: AlertPacing.BALANCED
+        val motorbikeStyle = sp.getString(KEY_MOTORBIKE_STYLE, null)
+            ?.let { runCatching { MotorbikeRouteStyle.valueOf(it) }.getOrNull() }
+            ?: MotorbikeRouteStyle.BALANCED_MAIN
 
         return GNavSettings(
             mapTheme = mapTheme,
             travelMode = travelMode,
+            motorbikeRouteStyle = motorbikeStyle,
             displayStyle = displayStyle,
             alertPacing = alertPacing,
             cooldownSeconds = sp.getInt(KEY_COOLDOWN_SEC, 6).coerceIn(2, 20),

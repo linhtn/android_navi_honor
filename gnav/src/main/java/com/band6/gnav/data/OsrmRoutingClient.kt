@@ -2,6 +2,7 @@ package com.band6.gnav.data
 
 import com.band6.gnav.domain.GeoMath
 import com.band6.gnav.domain.LatLng
+import com.band6.gnav.domain.MotorbikeRouteStyle
 import com.band6.gnav.domain.NavRoute
 import com.band6.gnav.domain.OsrmRouteParser
 import com.band6.gnav.domain.TravelMode
@@ -23,38 +24,44 @@ object OsrmRoutingClient {
         origin: LatLng,
         dest: LatLng,
         mode: TravelMode,
-        originHeadingDegrees: Float? = null
+        originHeadingDegrees: Float? = null,
+        motorbikeStyle: MotorbikeRouteStyle = MotorbikeRouteStyle.BALANCED_MAIN,
+        isReroute: Boolean = false
     ): Result<List<NavRoute>> = withContext(Dispatchers.IO) {
         // 1. Primary: Valhalla (supports dedicated motorbike routing + heading-aware rerouting)
+        val preferMainPrimary = mode == TravelMode.MOTORBIKE &&
+            (motorbikeStyle == MotorbikeRouteStyle.BALANCED_MAIN || isReroute)
+
         val valhallaAttempt = runCatching {
             val payload = buildValhallaRequestBody(
                 origin = origin,
                 dest = dest,
                 mode = mode,
                 alternatesCount = 2,
+                preferMainRoadsForMotorbike = preferMainPrimary,
                 originHeadingDegrees = originHeadingDegrees
             )
             val json = httpPostJson(VALHALLA_URL, payload)
             val routes = ValhallaRouteParser.parseRoutes(json).toMutableList()
             if (routes.isEmpty()) error("Valhalla không trả về lộ trình")
 
-            // For motorbike mode, pair the shortcut/alley route with a wider-road scooter route
-            // (still avoiding expressways) so riders always see genuinely different choices.
+            // For motorbike mode, pair the primary style with the complementary style
+            // (smooth main-road scooter vs shortcut/alley motorcycle) so riders get real choices.
             val primary = routes[0]
             if (mode == TravelMode.MOTORBIKE && routes.size < 2) {
-                val mainRoadPayload = buildValhallaRequestBody(
+                val complementaryPayload = buildValhallaRequestBody(
                     origin = origin,
                     dest = dest,
                     mode = mode,
                     alternatesCount = 0,
-                    preferMainRoadsForMotorbike = true,
+                    preferMainRoadsForMotorbike = !preferMainPrimary,
                     originHeadingDegrees = originHeadingDegrees
                 )
                 runCatching {
-                    val mainJson = httpPostJson(VALHALLA_URL, mainRoadPayload)
-                    val mainCandidate = ValhallaRouteParser.parseRoutes(mainJson).firstOrNull()
-                    if (mainCandidate != null && isMeaningfulAlternate(primary, mainCandidate)) {
-                        routes.add(mainCandidate.copy(id = routes.size))
+                    val altStyleJson = httpPostJson(VALHALLA_URL, complementaryPayload)
+                    val altStyleCandidate = ValhallaRouteParser.parseRoutes(altStyleJson).firstOrNull()
+                    if (altStyleCandidate != null && isMeaningfulAlternate(primary, altStyleCandidate)) {
+                        routes.add(altStyleCandidate.copy(id = routes.size))
                     }
                 }
             }
@@ -68,7 +75,9 @@ object OsrmRoutingClient {
                     dest = dest,
                     mode = mode,
                     alternatesCount = 0,
-                    excludeLocation = midpoint
+                    excludeLocation = midpoint,
+                    preferMainRoadsForMotorbike = preferMainPrimary,
+                    originHeadingDegrees = originHeadingDegrees
                 )
                 runCatching {
                     val altJson = httpPostJson(VALHALLA_URL, altPayload)
@@ -159,7 +168,7 @@ object OsrmRoutingClient {
                         put("lon", origin.lng)
                         if (originHeadingDegrees != null && originHeadingDegrees > 0f) {
                             put("heading", ((originHeadingDegrees % 360f) + 360f) % 360f)
-                            put("heading_tolerance", 60)
+                            put("heading_tolerance", 75)
                         }
                     })
                     put(JSONObject().apply {
@@ -175,8 +184,10 @@ object OsrmRoutingClient {
                         put(
                             "motor_scooter",
                             JSONObject().apply {
+                                put("use_highways", 0.0)
+                                put("use_tolls", 0.0)
                                 put("use_hills", 0.5)
-                                put("use_primary", 0.7)
+                                put("use_primary", 0.75)
                                 put("top_speed", 60)
                             }
                         )

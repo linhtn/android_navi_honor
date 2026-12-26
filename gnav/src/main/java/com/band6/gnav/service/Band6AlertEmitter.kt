@@ -35,7 +35,7 @@ object Band6AlertEmitter {
     const val CHANNEL_FG_SERVICE = "band6_gnav_fg_service"
     const val FG_NOTIFICATION_ID = 5100
     private const val BASE_TURN_NOTIFICATION_ID = 5200
-    private const val CANCEL_BEFORE_NOTIFY_DELAY_MS = 80L
+    private const val CANCEL_OLD_AFTER_NOTIFY_DELAY_MS = 150L
     private const val AUTO_DISMISS_DELAY_MS = 8_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -121,13 +121,15 @@ object Band6AlertEmitter {
             runCatching { acquire(3_000L) }
         }
 
+        // Notify-first then cancel previous after 150ms for reliable HONOR Band 6 popup wake
+        nm.notify(newId, notification)
+
         scope.launch {
             try {
-                if (previousId > 0) {
+                if (previousId > 0 && previousId != newId) {
+                    delay(CANCEL_OLD_AFTER_NOTIFY_DELAY_MS)
                     nm.cancel(previousId)
-                    delay(CANCEL_BEFORE_NOTIFY_DELAY_MS)
                 }
-                nm.notify(newId, notification)
             } finally {
                 runCatching {
                     if (emitWakeLock?.isHeld == true) emitWakeLock.release()

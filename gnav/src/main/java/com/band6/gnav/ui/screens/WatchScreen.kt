@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Watch
@@ -59,6 +60,7 @@ fun WatchScreen(
     session: NavSessionState,
     settings: GNavSettings,
     onScheduleTest: () -> Unit,
+    onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit
 ) {
     Column(
@@ -145,10 +147,17 @@ fun WatchScreen(
                 fontSize = 14.sp
             )
             if (session.logs.isNotEmpty()) {
-                OutlinedButton(onClick = onClearLogs) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Xóa")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onCopyLogs) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Copy log")
+                    }
+                    OutlinedButton(onClick = onClearLogs) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Xóa")
+                    }
                 }
             }
         }

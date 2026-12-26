@@ -70,14 +70,14 @@ data class NavSessionState(
 object NavigationSessionManager {
 
     val DEFAULT_ORIGIN = LatLng(21.0285, 105.8542) // Hồ Gươm, Hà Nội (chỉ dùng khi chưa có GPS)
-    private const val MAX_LOGS = 50
+    private const val MAX_LOGS = 150
     private const val REROUTE_COOLDOWN_MS = 5_000L
     private const val DEMO_SPEED_MPS = 12.0 // ~43 km/h for quick indoor testing
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val dispatcher = TurnAlertDispatcher()
     private val logSeq = AtomicLong(1L)
-    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
 
     private var navEngine: GpsNavigationEngine? = null
     private var demoJob: Job? = null
@@ -196,7 +196,16 @@ object NavigationSessionManager {
 
         routeJob?.cancel()
         routeJob = scope.launch {
-            val res = OsrmRoutingClient.fetchRoutes(origin, place.location, mode)
+            val heading = _state.value.userBearing.takeIf { it > 0f && !usingFallback }
+            val motorbikeStyle = SettingsRepository.settings.value.motorbikeRouteStyle
+            val res = OsrmRoutingClient.fetchRoutes(
+                origin = origin,
+                dest = place.location,
+                mode = mode,
+                originHeadingDegrees = heading,
+                motorbikeStyle = motorbikeStyle,
+                isReroute = false
+            )
             res.onSuccess { routes ->
                 _state.update {
                     it.copy(
@@ -368,6 +377,25 @@ object NavigationSessionManager {
         _state.update { it.copy(logs = emptyList(), pushedCount = 0) }
     }
 
+    fun buildDebugReport(context: Context): String {
+        val s = _state.value
+        val cfg = SettingsRepository.settings.value
+        val sb = StringBuilder()
+        sb.appendLine("=== BAND6 GNAV DEBUG LOG ===")
+        sb.appendLine("Time: ${timeFormat.format(Date())}")
+        sb.appendLine("Mode: ${cfg.travelMode.name} (${cfg.motorbikeRouteStyle.name}) | Pacing: ${cfg.alertPacing.name} | Cooldown: ${cfg.cooldownSeconds}s")
+        sb.appendLine("Perms: loc=${PermissionHelper.isLocationGranted(context)}, postNotif=${PermissionHelper.isPostNotificationsGranted(context)}, batteryIgnored=${PermissionHelper.isIgnoringBatteryOptimizations(context)}")
+        sb.appendLine("NavMode: ${s.navMode.name} | Routes: ${s.candidateRoutes.size} (selected=${s.selectedRouteIndex + 1}) | Pushed: ${s.pushedCount} | Logs: ${s.logs.size}")
+        s.destination?.let { sb.appendLine("Dest: ${it.name} (${it.location.lat}, ${it.location.lng})") }
+        sb.appendLine("---------------------------------")
+        s.logs.asReversed().forEach { entry ->
+            val status = if (entry.pushed) "PUSHED" else "SKIPPED"
+            sb.appendLine("[${entry.timestampText}] $status | \"${entry.title}\" :: \"${entry.body.replace("\n", " / ")}\"")
+            sb.appendLine("  REASON: ${entry.reason}")
+        }
+        return sb.toString()
+    }
+
     fun scheduleDelayedTest(context: Context, delayMs: Long = 5_000L) {
         val appContext = context.applicationContext
         SettingsRepository.init(appContext)
@@ -397,10 +425,31 @@ object NavigationSessionManager {
         isDemo: Boolean,
         forceInitial: Boolean
     ) {
-        val engine = navEngine ?: return
         val settings = SettingsRepository.settings.value
-        val progress = engine.update(location)
         val nowMs = System.currentTimeMillis()
+
+        // 1) Check instant alternate-route switch BEFORE emitting any OFF_ROUTE alert!
+        if (!isDemo && _state.value.candidateRoutes.size > 1) {
+            val matchedAlt = GpsNavigationEngine.findMatchingAlternativeRouteIndex(
+                location = location,
+                routes = _state.value.candidateRoutes,
+                currentIndex = _state.value.selectedRouteIndex
+            )
+            if (matchedAlt != null) {
+                val altRoute = _state.value.candidateRoutes[matchedAlt]
+                navEngine = GpsNavigationEngine(altRoute)
+                dispatcher.reset()
+                _state.update {
+                    it.copy(
+                        selectedRouteIndex = matchedAlt,
+                        statusMessage = "Đã tự chuyển sang Tuyến ${matchedAlt + 1} (${altRoute.summary})"
+                    )
+                }
+            }
+        }
+
+        val engine = navEngine ?: return
+        val progress = engine.update(location)
 
         val targetStep = if (progress.arrived || progress.nextStep == null) {
             progress.currentStep
@@ -467,28 +516,8 @@ object NavigationSessionManager {
             stopForegroundService(context)
         }
 
-        // Flexible route switching in real GPS mode:
-        // 1) If rider turned onto an existing alternate route (Tuyến 2 / 3), snap to it instantly with zero wait!
-        // 2) Otherwise reroute forward using current riding bearing so Valhalla doesn't force a U-turn back.
+        // 2) Flexible forward reroute in real GPS mode using current riding heading + smooth road bias
         if (progress.offRoute && !isDemo) {
-            val matchedAlt = GpsNavigationEngine.findMatchingAlternativeRouteIndex(
-                location = location,
-                routes = _state.value.candidateRoutes,
-                currentIndex = _state.value.selectedRouteIndex
-            )
-            if (matchedAlt != null) {
-                val altRoute = _state.value.candidateRoutes[matchedAlt]
-                navEngine = GpsNavigationEngine(altRoute)
-                dispatcher.reset()
-                _state.update {
-                    it.copy(
-                        selectedRouteIndex = matchedAlt,
-                        statusMessage = "Đã tự chuyển sang Tuyến ${matchedAlt + 1} (${altRoute.summary})"
-                    )
-                }
-                return
-            }
-
             if ((nowMs - lastRerouteAtMs) >= REROUTE_COOLDOWN_MS) {
                 lastRerouteAtMs = nowMs
                 val dest = _state.value.destination ?: return
@@ -500,7 +529,9 @@ object NavigationSessionManager {
                         origin = location,
                         dest = dest.location,
                         mode = settings.travelMode,
-                        originHeadingDegrees = heading
+                        originHeadingDegrees = heading,
+                        motorbikeStyle = settings.motorbikeRouteStyle,
+                        isReroute = true
                     )
                     res.onSuccess { routes ->
                         val newRoute = routes.firstOrNull() ?: return@onSuccess

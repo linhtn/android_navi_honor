@@ -43,33 +43,49 @@ jobs:
             -keypass band6mapssync2026 \
             -dname "CN=Band6 GNav, OU=Personal, O=Band6Sync, L=HCMC, ST=VN, C=VN"
 
-      - name: Build Signed Release APK (:app)
+      - name: Build Signed Release APKs (:app & :gnav)
         env:
           RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
           RELEASE_STORE_PASSWORD: band6mapssync2026
           RELEASE_KEY_ALIAS: band6release
           RELEASE_KEY_PASSWORD: band6mapssync2026
         run: |
-          gradle :app:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.14.apk
-          ls -lh Band6MapsSync-v1.0.14.apk
+          gradle :app:assembleRelease :gnav:assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.15.apk
+          cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.8.apk
+          ls -lh Band6MapsSync-v1.0.15.apk Band6GNav-v1.0.8.apk
 
-      - name: Upload APK archive artifact (backup)
+      - name: Upload APK archive artifacts (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6MapsSync-v1.0.14-zip-archive
-          path: Band6MapsSync-v1.0.14.apk
+          name: Band6-APKs-v1.0.15-gnav-v1.0.8
+          path: |
+            Band6MapsSync-v1.0.15.apk
+            Band6GNav-v1.0.8.apk
           if-no-files-found: error
 
-      - name: Publish direct APK via GitHub Release
+      - name: Publish Band6 Maps Sync v1.0.15 via GitHub Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.14 >/dev/null 2>&1; then
-            gh release upload v1.0.14 Band6MapsSync-v1.0.14.apk --clobber
+          if gh release view v1.0.15 >/dev/null 2>&1; then
+            gh release upload v1.0.15 Band6MapsSync-v1.0.15.apk --clobber
           else
-            gh release create v1.0.14 Band6MapsSync-v1.0.14.apk \
-              --title "Band6 Maps Sync v1.0.14 (Hanoi Log Phrase Fixes)" \
-              --notes "Bổ sung 3 cụm tiếng Việt thật từ Debug Log Hà Nội: 'Ngoặt phải/trái' (Đội Cấn → TURN_RIGHT), 'Nhập vào' (Võ Chí Công → STRAIGHT), và tự cắt sạch 'Ra khỏi vòng xuyến, vào ...' để hiện đúng tên đường."
+            gh release create v1.0.15 Band6MapsSync-v1.0.15.apk \
+              --title "Band6 Maps Sync v1.0.15 (Screen-Off WakeLock)" \
+              --notes "Bổ sung PARTIAL_WAKE_LOCK 2 giây khi phát thông báo lúc màn hình tắt để hạn chế ColorOS trì hoãn đẩy sang Huawei/Honor Health."
+          fi
+
+      - name: Publish Band6 GNav v1.0.8 via GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view gnav-v1.0.8 >/dev/null 2>&1; then
+            gh release upload gnav-v1.0.8 Band6GNav-v1.0.8.apk --clobber
+          else
+            gh release create gnav-v1.0.8 Band6GNav-v1.0.8.apk \
+              --title "Band6 GNav v1.0.8 (Flexible Routing + GPS Filter + Copy Log)" \
+              --notes "Cải thiện toàn diện độ linh hoạt chỉ đường: kiểm tra chuyển Tuyến 2/3 trước khi báo lệch, tự nhảy cóc khi đi tắt (+4 bước), tự tính hướng từ 2 điểm GPS khi đi chậm, lọc nhiễu GPS >45m, tùy chọn Đường lớn mượt / Luồn ngõ, notify-first cho Band 6, và thêm nút Copy log."
           fi

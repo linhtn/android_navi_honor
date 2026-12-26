@@ -20,10 +20,11 @@ class GpsNavigationEngine(private val route: NavRoute) {
         private const val OFF_ROUTE_THRESHOLD_METERS = 30.0
         private const val FAST_OFF_ROUTE_METERS = 60.0
         private const val OFF_ROUTE_STRIKES_REQUIRED = 2
+        private const val LOOKAHEAD_MAX_STEPS = 4
 
         /**
          * Returns the index of another candidate route if the rider appears to have intentionally
-         * turned onto it (within 25m of that route and > 28m away from the current route).
+         * turned onto it (within 35m of that route, > 28m from the current route, and clearly closer).
          */
         fun findMatchingAlternativeRouteIndex(
             location: LatLng,
@@ -35,11 +36,11 @@ class GpsNavigationEngine(private val route: NavRoute) {
             if (distCurrent <= 28.0) return null
 
             var bestIdx: Int? = null
-            var bestDist = 25.0
+            var bestDist = 35.0
             routes.forEachIndexed { idx, candidate ->
                 if (idx == currentIndex || candidate.geometry.size < 2) return@forEachIndexed
                 val d = GeoMath.distanceToPolylineMeters(location, candidate.geometry)
-                if (d < bestDist) {
+                if (d < bestDist && d + 12.0 < distCurrent) {
                     bestDist = d
                     bestIdx = idx
                 }
@@ -53,7 +54,8 @@ class GpsNavigationEngine(private val route: NavRoute) {
         val destination = route.geometry.lastOrNull() ?: steps.last().maneuverLocation
         val directDistToDest = GeoMath.distanceMeters(location, destination)
 
-        // Advance step when arriving at or passing the upcoming maneuver point
+        // Advance step when arriving at or passing the upcoming maneuver point,
+        // or when the rider takes a shortcut and rejoins a later step up to 4 steps ahead.
         while (currentSegmentStepIndex < steps.lastIndex - 1) {
             val currentStep = steps[currentSegmentStepIndex]
             val nextStep = steps[currentSegmentStepIndex + 1]
@@ -65,6 +67,24 @@ class GpsNavigationEngine(private val route: NavRoute) {
             val closerToNext = distToNextLine + 15.0 < distToCurrentLine && distToNextLine <= 35.0
             if (distToNextManeuver <= ADVANCE_TO_MANEUVER_METERS || remCurrent <= REMAINING_ADVANCE_METERS || closerToNext) {
                 currentSegmentStepIndex++
+                continue
+            }
+
+            // Lookahead skip: if rider cut through an alley and rejoined a later step on the same route
+            val maxAhead = (currentSegmentStepIndex + LOOKAHEAD_MAX_STEPS).coerceAtMost(steps.lastIndex - 1)
+            var jumpedIndex: Int? = null
+            var bestAheadDist = 28.0
+            for (aheadIdx in (currentSegmentStepIndex + 2)..maxAhead) {
+                val aheadStep = steps[aheadIdx]
+                if (aheadStep.geometry.size < 2) continue
+                val dAhead = GeoMath.distanceToPolylineMeters(location, aheadStep.geometry)
+                if (dAhead < bestAheadDist && dAhead + 18.0 < distToCurrentLine) {
+                    bestAheadDist = dAhead
+                    jumpedIndex = aheadIdx
+                }
+            }
+            if (jumpedIndex != null) {
+                currentSegmentStepIndex = jumpedIndex
             } else {
                 break
             }
