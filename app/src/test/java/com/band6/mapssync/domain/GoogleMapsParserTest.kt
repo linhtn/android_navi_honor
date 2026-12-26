@@ -181,4 +181,21 @@ class GoogleMapsParserTest {
         engine.markDispatched(turnStep, settings, 4_000L)
         assertEquals(ThrottleAction.ALLOW, engine.evaluate(turnStep, settings, true, false, true, 40_000L).action)
     }
+
+    @Test
+    fun parsesNgoacNhapAndRoundaboutExitFromHanoiDebugLog() {
+        val ngoat = GoogleMapsParser.parse(RawMapNotification("700 m · Ngoặt phải vào Đội Cấn", "", "Đến nơi lúc 7:35"))
+        assertEquals(ManeuverType.TURN_RIGHT, ngoat.maneuver)
+        assertEquals(700, ngoat.distanceMeters)
+        assertEquals("Đội Cấn", ngoat.streetName)
+
+        val nhap = GoogleMapsParser.parse(RawMapNotification("60 m · Nhập vào Đ. Võ Chí Công", "", "Đến nơi lúc 7:37"))
+        assertEquals(ManeuverType.STRAIGHT, nhap.maneuver)
+        assertEquals(60, nhap.distanceMeters)
+        assertEquals("Đ. Võ Chí Công", nhap.streetName)
+
+        val exitRb = GoogleMapsParser.parse(RawMapNotification("Ra khỏi vòng xuyến, vào Hoàng Quốc Việt", "", "Đến nơi lúc 7:35"))
+        assertEquals(ManeuverType.ROUNDABOUT, exitRb.maneuver)
+        assertEquals("Hoàng Quốc Việt", exitRb.streetName)
+    }
 }

@@ -13,7 +13,7 @@ object GoogleMapsParser {
     private val LEADING_DIST_REGEX = Regex("""^\d+(?:[.,]\d+)?\s*(?:m|km|ft)\s*[·\-•:,]?\s*""", RegexOption.IGNORE_CASE)
     private val ARRIVAL_LINE_REGEX = Regex("""(?:đến nơi lúc|arriving at|eta)\s*[^\n]*""", RegexOption.IGNORE_CASE)
     private val LEADING_ACTION_REGEX = Regex(
-        """^(?:(?:rẽ\s+(?:phải|trái)|sang\s+(?:phải|trái)|chếch\s+(?:sang\s+)?(?:phải|trái)|giữ\s+bên\s+(?:phải|trái)|đi\s+làn\s+(?:phải|trái)|đi\s+thẳng|tiếp\s+tục|chạy\s+thẳng|về\s+hướng|hướng\s+về|đi\s+dọc\s+theo|dọc\s+theo|vòng\s+ngược\s+lại|quay\s+đầu|turn\s+(?:right|left)|slight\s+(?:right|left)|keep\s+(?:right|left)|head\s+\w+|continue\s+\w+|at the roundabout,?\s*take\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+exit|tại\s+vòng\s+xuyến,?\s*đi\s+theo\s+lối\s+ra\s+thứ\s+\d+)\s*(?:vào|theo|onto|toward|on|tại)?\s*)+""",
+        """^(?:(?:rẽ\s+(?:phải|trái)|ngoặt\s+(?:sang\s+)?(?:phải|trái)|sang\s+(?:phải|trái)|chếch\s+(?:sang\s+)?(?:phải|trái)|giữ\s+bên\s+(?:phải|trái)|đi\s+làn\s+(?:phải|trái)|nhập(?:\s+làn)?|đi\s+thẳng|tiếp\s+tục|chạy\s+thẳng|về\s+hướng|hướng\s+về|đi\s+dọc\s+theo|dọc\s+theo|vòng\s+ngược\s+lại|quay\s+đầu|ra\s+khỏi\s+vòng\s+xuyến,?|turn\s+(?:right|left)|slight\s+(?:right|left)|keep\s+(?:right|left)|head\s+\w+|continue\s+\w+|at the roundabout,?\s*take\s+(?:the\s+)?\d+(?:st|nd|rd|th)?\s+exit|tại\s+vòng\s+xuyến,?\s*đi\s+theo\s+lối\s+ra\s+thứ\s+\d+)\s*(?:vào|theo|onto|toward|on|tại|,)?\s*)+""",
         RegexOption.IGNORE_CASE
     )
 
@@ -59,17 +59,17 @@ object GoogleMapsParser {
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("re phai", "sang phai", "ben phai", "re gat phai", "qua phai", "turn right", "sharp right") -> {
+            combinedAscii.containsAny("re phai", "ngoat phai", "ngoat sang phai", "sang phai", "ben phai", "re gat phai", "qua phai", "turn right", "sharp right") -> {
                 maneuver = ManeuverType.TURN_RIGHT
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("re trai", "sang trai", "ben trai", "re gat trai", "qua trai", "turn left", "sharp left") -> {
+            combinedAscii.containsAny("re trai", "ngoat trai", "ngoat sang trai", "sang trai", "ben trai", "re gat trai", "qua trai", "turn left", "sharp left") -> {
                 maneuver = ManeuverType.TURN_LEFT
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("di thang", "chay thang", "tiep tuc", "di ve huong", "huong ve", "ve huong", "di doc theo", "doc theo", "continue straight", "head ") -> {
+            combinedAscii.containsAny("di thang", "chay thang", "tiep tuc", "di ve huong", "huong ve", "ve huong", "di doc theo", "doc theo", "nhap vao", "nhap lan", "continue straight", "head ") -> {
                 maneuver = ManeuverType.STRAIGHT
                 source = "TEXT"
             }
