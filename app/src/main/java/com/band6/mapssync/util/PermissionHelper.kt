@@ -33,6 +33,16 @@ object PermissionHelper {
         }
     }
 
+    fun isLocationGranted(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
     fun hasRequiredPermissions(context: Context): Boolean =
         isNotificationListenerEnabled(context) && isPostNotificationsGranted(context)
 

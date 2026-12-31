@@ -16,24 +16,59 @@ import kotlin.math.abs
 
 class MapsNotificationListenerService : NotificationListenerService() {
 
+    companion object {
+        @Volatile
+        private var instance: MapsNotificationListenerService? = null
+
+        /**
+         * Actively pulls the current Google Maps navigation notification straight from
+         * system_server so delayed/batched onNotificationPosted() callbacks cannot stall updates.
+         */
+        fun pollActiveMapsNotification() {
+            val svc = instance ?: return
+            if (!BridgeStateHolder.state.value.syncRunning || BridgeStateHolder.state.value.syncPaused) return
+            val active = runCatching { svc.activeNotifications }.getOrNull() ?: return
+            val mapsSbn = active.firstOrNull { sbn ->
+                sbn.packageName == PermissionHelper.GOOGLE_MAPS_PACKAGE &&
+                    sbn.notification != null &&
+                    (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 &&
+                    ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 ||
+                        sbn.notification.category == Notification.CATEGORY_NAVIGATION)
+            } ?: return
+            svc.handleStatusBarNotification(mapsSbn, viaPoll = true)
+        }
+    }
+
     private var lastRawSignature: String = ""
     private var lastRawAtMs: Long = 0L
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        instance = this
         BridgeStateHolder.init(applicationContext)
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        if (instance === this) instance = null
         // Auto-rebind if OPPO/ColorOS briefly disconnects the listener service
         runCatching {
             requestRebind(ComponentName(this, MapsNotificationListenerService::class.java))
         }
     }
 
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null || sbn.packageName != PermissionHelper.GOOGLE_MAPS_PACKAGE) return
+        if (sbn == null) return
+        handleStatusBarNotification(sbn, viaPoll = false)
+    }
+
+    private fun handleStatusBarNotification(sbn: StatusBarNotification, viaPoll: Boolean) {
+        if (sbn.packageName != PermissionHelper.GOOGLE_MAPS_PACKAGE) return
         val notification = sbn.notification ?: return
 
         // Ignore group summary wrapper notifications and non-navigation alerts
@@ -52,7 +87,8 @@ class MapsNotificationListenerService : NotificationListenerService() {
 
         val nowMs = System.currentTimeMillis()
         val signature = "$title|$text|$subText|$bigText"
-        if (signature == lastRawSignature && (nowMs - lastRawAtMs) < 500L) {
+        val dedupeWindowMs = if (viaPoll) 4_000L else 500L
+        if (signature == lastRawSignature && (nowMs - lastRawAtMs) < dedupeWindowMs) {
             return
         }
         lastRawSignature = signature
@@ -72,7 +108,7 @@ class MapsNotificationListenerService : NotificationListenerService() {
         )
 
         if (title.isBlank() && text.isBlank() && bigText.isBlank()) {
-            BridgeStateHolder.reportLiveUpdatesWarning(raw)
+            if (!viaPoll) BridgeStateHolder.reportLiveUpdatesWarning(raw)
             return
         }
 
@@ -91,7 +127,8 @@ class MapsNotificationListenerService : NotificationListenerService() {
 
         BridgeStateHolder.processIncomingNotification(
             context = applicationContext,
-            raw = raw
+            raw = raw,
+            sourceOverride = if (viaPoll) "POLL" else null
         )
     }
 

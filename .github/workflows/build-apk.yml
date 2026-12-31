@@ -68,30 +68,30 @@ jobs:
       - name: Build Signed Release APKs (:app & :gnav)
         run: |
           gradle :app:assembleRelease :gnav:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.18.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.19.apk
           cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.8.apk
-          ls -lh Band6MapsSync-v1.0.18.apk Band6GNav-v1.0.8.apk
+          ls -lh Band6MapsSync-v1.0.19.apk Band6GNav-v1.0.8.apk
 
       - name: Upload APK archive artifacts (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6-APKs-v1.0.18-gnav-v1.0.8
+          name: Band6-APKs-v1.0.19-gnav-v1.0.8
           path: |
-            Band6MapsSync-v1.0.18.apk
+            Band6MapsSync-v1.0.19.apk
             Band6GNav-v1.0.8.apk
           if-no-files-found: error
 
-      - name: Publish Band6 Maps Sync v1.0.18 via GitHub Release
+      - name: Publish Band6 Maps Sync v1.0.19 via GitHub Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.18 >/dev/null 2>&1; then
-            gh release upload v1.0.18 Band6MapsSync-v1.0.18.apk --clobber
+          if gh release view v1.0.19 >/dev/null 2>&1; then
+            gh release upload v1.0.19 Band6MapsSync-v1.0.19.apk --clobber
           else
-            gh release create v1.0.18 Band6MapsSync-v1.0.18.apk \
-              --title "Band6 Maps Sync v1.0.18 (Drop Stale Frozen Backlog)" \
-              --notes "Chặn đẩy các ngã rẽ cũ bị treo nền quá 15 giây (lag > 15s) khi OPPO ColorOS xả backlog sau khi đóng băng, nhưng vẫn giữ báo ARRIVE khi đến nơi."
+            gh release create v1.0.19 Band6MapsSync-v1.0.19.apk \
+              --title "Band6 Maps Sync v1.0.19 (Active 1.5s Polling + Location FGS)" \
+              --notes "Chủ động poll getActiveNotifications() mỗi 1.5s khi đang dẫn đường (không còn phụ thuộc push callback bị gom đợt) và nâng cấp KeepAliveForegroundService lên loại location (fallback dataSync nếu chưa cấp quyền vị trí)."
           fi
 
       - name: Publish Band6 GNav v1.0.8 via GitHub Release
