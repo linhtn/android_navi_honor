@@ -68,30 +68,30 @@ jobs:
       - name: Build Signed Release APKs (:app & :gnav)
         run: |
           gradle :app:assembleRelease :gnav:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.15.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.16.apk
           cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.8.apk
-          ls -lh Band6MapsSync-v1.0.15.apk Band6GNav-v1.0.8.apk
+          ls -lh Band6MapsSync-v1.0.16.apk Band6GNav-v1.0.8.apk
 
       - name: Upload APK archive artifacts (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6-APKs-v1.0.15-gnav-v1.0.8
+          name: Band6-APKs-v1.0.16-gnav-v1.0.8
           path: |
-            Band6MapsSync-v1.0.15.apk
+            Band6MapsSync-v1.0.16.apk
             Band6GNav-v1.0.8.apk
           if-no-files-found: error
 
-      - name: Publish Band6 Maps Sync v1.0.15 via GitHub Release
+      - name: Publish Band6 Maps Sync v1.0.16 via GitHub Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.15 >/dev/null 2>&1; then
-            gh release upload v1.0.15 Band6MapsSync-v1.0.15.apk --clobber
+          if gh release view v1.0.16 >/dev/null 2>&1; then
+            gh release upload v1.0.16 Band6MapsSync-v1.0.16.apk --clobber
           else
-            gh release create v1.0.15 Band6MapsSync-v1.0.15.apk \
-              --title "Band6 Maps Sync v1.0.15 (Screen-Off WakeLock)" \
-              --notes "Bổ sung PARTIAL_WAKE_LOCK 2 giây khi phát thông báo lúc màn hình tắt để hạn chế ColorOS trì hoãn đẩy sang Huawei/Honor Health."
+            gh release create v1.0.16 Band6MapsSync-v1.0.16.apk \
+              --title "Band6 Maps Sync v1.0.16 (Dang Den Arrival Fix)" \
+              --notes "Nhận diện thêm cụm 'Đang đến' (ARRIVE) và 'hướng đến' (STRAIGHT) từ Debug Log thực tế ở Hà Nội. Ký bằng keystore cố định — cài đè nâng cấp trực tiếp lên v1.0.15."
           fi
 
       - name: Publish Band6 GNav v1.0.8 via GitHub Release

@@ -28,7 +28,7 @@ object GoogleMapsParser {
         var roundaboutExit: Int? = null
 
         when {
-            combinedAscii.containsAny("da den", "arrived", "diem den o ben", "destination is on") -> {
+            combinedAscii.containsAny("da den", "dang den", "arrived", "arriving", "diem den o ben", "destination is on") -> {
                 maneuver = ManeuverType.ARRIVE
                 source = "TEXT"
             }
@@ -69,7 +69,7 @@ object GoogleMapsParser {
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("di thang", "chay thang", "tiep tuc", "di ve huong", "huong ve", "ve huong", "di doc theo", "doc theo", "nhap vao", "nhap lan", "continue straight", "head ") -> {
+            combinedAscii.containsAny("di thang", "chay thang", "tiep tuc", "di ve huong", "huong ve", "huong den", "ve huong", "di doc theo", "doc theo", "nhap vao", "nhap lan", "continue straight", "head ") -> {
                 maneuver = ManeuverType.STRAIGHT
                 source = "TEXT"
             }

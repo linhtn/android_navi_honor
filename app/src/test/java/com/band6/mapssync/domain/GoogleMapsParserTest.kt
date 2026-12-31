@@ -198,4 +198,18 @@ class GoogleMapsParserTest {
         assertEquals(ManeuverType.ROUNDABOUT, exitRb.maneuver)
         assertEquals("Hoàng Quốc Việt", exitRb.streetName)
     }
+
+    @Test
+    fun parsesDangDenArrivalAndHuongDenFromDec2026HanoiLog() {
+        val arriving = GoogleMapsParser.parse(RawMapNotification("Đang đến", "Nhà riêng", ""))
+        assertEquals(ManeuverType.ARRIVE, arriving.maneuver)
+        assertEquals("Nhà riêng", arriving.streetName)
+        assertEquals("TEXT", arriving.source)
+
+        val headTo = GoogleMapsParser.parse(
+            RawMapNotification("Ra khỏi bãi đỗ xe và hướng đến P. Nguyễn Khắc Nhu", "", "Đến nơi lúc 20:49")
+        )
+        assertEquals(ManeuverType.STRAIGHT, headTo.maneuver)
+        assertEquals("TEXT", headTo.source)
+    }
 }
