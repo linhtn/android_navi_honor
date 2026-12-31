@@ -10,6 +10,7 @@ import com.band6.mapssync.domain.ParsedNavigationStep
 import com.band6.mapssync.domain.RawMapNotification
 import com.band6.mapssync.domain.ThrottleAction
 import com.band6.mapssync.service.Band6NotificationEmitter
+import com.band6.mapssync.service.KeepAliveForegroundService
 import com.band6.mapssync.util.PermissionHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,7 @@ object BridgeStateHolder {
         SettingsRepository.setSyncEnabled(false)
         throttleEngine.reset()
         Band6NotificationEmitter.clearAll(context)
+        KeepAliveForegroundService.stop(context)
         _state.update {
             it.copy(
                 syncRunning = false,
@@ -118,7 +120,8 @@ object BridgeStateHolder {
         }
     }
 
-    fun onNavigationSessionEnded() {
+    fun onNavigationSessionEnded(context: Context? = null) {
+        context?.let { KeepAliveForegroundService.stop(it) }
         throttleEngine.reset()
         _state.update {
             it.copy(
@@ -150,7 +153,8 @@ object BridgeStateHolder {
         sb.appendLine("---------------------------------")
         st.logs.reversed().forEach { entry ->
             val bodyOneLine = entry.bandBody.replace("\n", " / ")
-            sb.appendLine("[${entry.timestampText}] ${entry.action.name} (${entry.source})")
+            val lagText = entry.lagMs?.let { " | lag=${it}ms" }.orEmpty()
+            sb.appendLine("[${entry.timestampText}] ${entry.action.name} (${entry.source})$lagText")
             if (entry.rawTitle.isNotEmpty() || entry.rawText.isNotEmpty() || entry.rawSubText.isNotEmpty() || entry.rawBigText.isNotEmpty()) {
                 sb.appendLine("  RAW: t=\"${entry.rawTitle}\" | x=\"${entry.rawText}\" | sub=\"${entry.rawSubText}\" | big=\"${entry.rawBigText}\" | icon=${entry.iconHint}")
             }
@@ -256,6 +260,7 @@ object BridgeStateHolder {
             decision.reason
         }
 
+        val lagMs = if (raw.postTimeMs > 0L) (raw.timestampMs - raw.postTimeMs).coerceAtLeast(0L) else null
         val logEntry = DispatchLogEntry(
             id = logIdSeq.getAndIncrement(),
             timestampText = timeFormatter.format(Date()),
@@ -268,7 +273,8 @@ object BridgeStateHolder {
             rawText = raw.text,
             rawSubText = raw.subText,
             rawBigText = raw.bigText,
-            iconHint = raw.iconHint.name
+            iconHint = raw.iconHint.name,
+            lagMs = lagMs
         )
 
         _state.update { prev ->

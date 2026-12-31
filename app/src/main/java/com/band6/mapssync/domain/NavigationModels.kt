@@ -102,7 +102,8 @@ data class RawMapNotification(
     val bigText: String = "",
     val ongoing: Boolean = true,
     val iconHint: ManeuverType = ManeuverType.UNKNOWN,
-    val timestampMs: Long = System.currentTimeMillis()
+    val timestampMs: Long = System.currentTimeMillis(),
+    val postTimeMs: Long = 0L
 )
 
 data class ParsedNavigationStep(
@@ -145,5 +146,6 @@ data class DispatchLogEntry(
     val rawText: String = "",
     val rawSubText: String = "",
     val rawBigText: String = "",
-    val iconHint: String = ""
+    val iconHint: String = "",
+    val lagMs: Long? = null
 )

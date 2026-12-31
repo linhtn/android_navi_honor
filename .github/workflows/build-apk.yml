@@ -68,30 +68,30 @@ jobs:
       - name: Build Signed Release APKs (:app & :gnav)
         run: |
           gradle :app:assembleRelease :gnav:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.16.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.17.apk
           cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.8.apk
-          ls -lh Band6MapsSync-v1.0.16.apk Band6GNav-v1.0.8.apk
+          ls -lh Band6MapsSync-v1.0.17.apk Band6GNav-v1.0.8.apk
 
       - name: Upload APK archive artifacts (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6-APKs-v1.0.16-gnav-v1.0.8
+          name: Band6-APKs-v1.0.17-gnav-v1.0.8
           path: |
-            Band6MapsSync-v1.0.16.apk
+            Band6MapsSync-v1.0.17.apk
             Band6GNav-v1.0.8.apk
           if-no-files-found: error
 
-      - name: Publish Band6 Maps Sync v1.0.16 via GitHub Release
+      - name: Publish Band6 Maps Sync v1.0.17 via GitHub Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.16 >/dev/null 2>&1; then
-            gh release upload v1.0.16 Band6MapsSync-v1.0.16.apk --clobber
+          if gh release view v1.0.17 >/dev/null 2>&1; then
+            gh release upload v1.0.17 Band6MapsSync-v1.0.17.apk --clobber
           else
-            gh release create v1.0.16 Band6MapsSync-v1.0.16.apk \
-              --title "Band6 Maps Sync v1.0.16 (Dang Den Arrival Fix)" \
-              --notes "Nhận diện thêm cụm 'Đang đến' (ARRIVE) và 'hướng đến' (STRAIGHT) từ Debug Log thực tế ở Hà Nội. Ký bằng keystore cố định — cài đè nâng cấp trực tiếp lên v1.0.15."
+            gh release create v1.0.17 Band6MapsSync-v1.0.17.apk \
+              --title "Band6 Maps Sync v1.0.17 (KeepAlive Foreground Service + Lag Log)" \
+              --notes "Thêm KeepAliveForegroundService + PARTIAL_WAKE_LOCK tự bật khi Google Maps đang dẫn đường để ngăn OPPO ColorOS 17 đóng băng app (hết khoảng lặng 1–4 phút). Bổ sung đo lag=<ms> (postTime vs recvTime) trong Debug Log."
           fi
 
       - name: Publish Band6 GNav v1.0.8 via GitHub Release

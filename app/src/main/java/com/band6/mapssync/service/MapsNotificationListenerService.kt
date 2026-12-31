@@ -67,7 +67,8 @@ class MapsNotificationListenerService : NotificationListenerService() {
             bigText = bigText,
             ongoing = true,
             iconHint = iconHint,
-            timestampMs = nowMs
+            timestampMs = nowMs,
+            postTimeMs = sbn.postTime
         )
 
         if (title.isBlank() && text.isBlank() && bigText.isBlank()) {
@@ -84,6 +85,10 @@ class MapsNotificationListenerService : NotificationListenerService() {
         ).any { combinedLower.contains(it) }
         if (isNoise) return
 
+        if (BridgeStateHolder.state.value.syncRunning && !BridgeStateHolder.state.value.syncPaused) {
+            KeepAliveForegroundService.start(applicationContext)
+        }
+
         BridgeStateHolder.processIncomingNotification(
             context = applicationContext,
             raw = raw
@@ -92,7 +97,7 @@ class MapsNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn?.packageName != PermissionHelper.GOOGLE_MAPS_PACKAGE) return
-        BridgeStateHolder.onNavigationSessionEnded()
+        BridgeStateHolder.onNavigationSessionEnded(applicationContext)
     }
 
     /**
