@@ -225,6 +225,7 @@ object BridgeStateHolder {
         val hasPerms = PermissionHelper.hasRequiredPermissions(context)
         val current = _state.value
 
+        val lagMs = if (raw.postTimeMs > 0L) (raw.timestampMs - raw.postTimeMs).coerceAtLeast(0L) else null
         val decision = throttleEngine.evaluate(
             step = parsed,
             settings = settings,
@@ -232,7 +233,8 @@ object BridgeStateHolder {
             syncPaused = current.syncPaused,
             hasRequiredPermissions = hasPerms,
             nowMs = raw.timestampMs,
-            bypassCooldown = bypassCooldown
+            bypassCooldown = bypassCooldown,
+            lagMs = lagMs
         )
 
         val payload = Band6Formatter.format(parsed, settings)
@@ -260,7 +262,6 @@ object BridgeStateHolder {
             decision.reason
         }
 
-        val lagMs = if (raw.postTimeMs > 0L) (raw.timestampMs - raw.postTimeMs).coerceAtLeast(0L) else null
         val logEntry = DispatchLogEntry(
             id = logIdSeq.getAndIncrement(),
             timestampText = timeFormatter.format(Date()),

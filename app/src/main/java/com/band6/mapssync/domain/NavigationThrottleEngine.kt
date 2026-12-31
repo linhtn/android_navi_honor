@@ -17,6 +17,7 @@ class NavigationThrottleEngine {
         private const val PASS_THROUGH_GUARD_MS = 1_000L
         private const val PASS_THROUGH_MAX_WAKE_REPEATS = 2
         private const val STALE_REFRESH_MS = 30_000L
+        private const val MAX_STALE_LAG_MS = 15_000L
     }
 
     fun matchThreshold(distanceMeters: Int?, settings: BridgeSettings): Int? {
@@ -40,7 +41,8 @@ class NavigationThrottleEngine {
         syncPaused: Boolean,
         hasRequiredPermissions: Boolean,
         nowMs: Long = System.currentTimeMillis(),
-        bypassCooldown: Boolean = false
+        bypassCooldown: Boolean = false,
+        lagMs: Long? = null
     ): ThrottleDecision {
         val isManualTest = step.source == "FONT_TEST" || step.source == "MANUAL_TEST"
 
@@ -60,6 +62,14 @@ class NavigationThrottleEngine {
             return ThrottleDecision(
                 action = ThrottleAction.BLOCKED,
                 reason = "Đồng bộ đang tạm dừng"
+            )
+        }
+
+        // Drop stale queued notifications released late after OS background freeze (> 15s old)
+        if (!isManualTest && step.maneuver != ManeuverType.ARRIVE && lagMs != null && lagMs > MAX_STALE_LAG_MS) {
+            return ThrottleDecision(
+                action = ThrottleAction.FILTERED,
+                reason = "Bỏ qua tin cũ bị treo ${lagMs / 1000}s"
             )
         }
 

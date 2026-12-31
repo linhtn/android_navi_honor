@@ -147,4 +147,26 @@ class NavigationThrottleEngineTest {
             engine.evaluate(junk, balancedSettings, true, false, true, nowMs = 1_000L).action
         )
     }
+
+    @Test
+    fun dropsStaleBacklogTurnsButStillAllowsArrive() {
+        val engine = NavigationThrottleEngine()
+        val staleTurn = ParsedNavigationStep(ManeuverType.TURN_RIGHT, 400, "P. Trấn Vũ", "Tới 18:39", "TEXT")
+        val decision = engine.evaluate(
+            step = staleTurn,
+            settings = passThroughSettings,
+            syncRunning = true,
+            syncPaused = false,
+            hasRequiredPermissions = true,
+            nowMs = 100_000L,
+            lagMs = 661_075L
+        )
+        assertEquals(ThrottleAction.FILTERED, decision.action)
+
+        val arrive = ParsedNavigationStep(ManeuverType.ARRIVE, null, "Nhà riêng", "", "TEXT")
+        assertEquals(
+            ThrottleAction.ALLOW,
+            engine.evaluate(arrive, passThroughSettings, true, false, true, nowMs = 100_000L, lagMs = 491_755L).action
+        )
+    }
 }
