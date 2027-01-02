@@ -143,12 +143,14 @@ object BridgeStateHolder {
         val listenerOk = PermissionHelper.isNotificationListenerEnabled(context)
         val notifOk = PermissionHelper.isPostNotificationsGranted(context)
         val batteryOk = PermissionHelper.isIgnoringBatteryOptimizations(context)
+        val locOk = PermissionHelper.isLocationGranted(context)
+        val fgsMode = com.band6.mapssync.service.KeepAliveForegroundService.activeFgsMode
 
         val sb = StringBuilder()
         sb.appendLine("=== BAND6 MAPS SYNC DEBUG LOG ===")
         sb.appendLine("Time: ${timeFormatter.format(Date())}")
         sb.appendLine("Pacing: ${settings.alertPacing.name} | Cooldown: ${settings.minCooldownSeconds}s | Style: ${settings.displayStyle.name}")
-        sb.appendLine("Perms: listener=$listenerOk, postNotif=$notifOk, batteryIgnored=$batteryOk")
+        sb.appendLine("Perms: listener=$listenerOk, postNotif=$notifOk, batteryIgnored=$batteryOk, loc=$locOk, fgs=$fgsMode")
         sb.appendLine("Stats: pushed=${st.pushedCount}, filtered=${st.filteredCount}, logs=${st.logs.size}")
         sb.appendLine("---------------------------------")
         st.logs.reversed().forEach { entry ->

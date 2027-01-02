@@ -50,6 +50,10 @@ class KeepAliveForegroundService : Service(), LocationListener {
         private const val WAKE_LOCK_TIMEOUT_MS = 3L * 60L * 60L * 1000L
         private const val POLL_INTERVAL_MS = 1_500L
 
+        @Volatile
+        var activeFgsMode: String = "STOPPED"
+            private set
+
         fun start(context: Context) {
             val appContext = context.applicationContext
             val intent = Intent(appContext, KeepAliveForegroundService::class.java).apply {
@@ -87,12 +91,15 @@ class KeepAliveForegroundService : Service(), LocationListener {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val fgsType = if (hasLocation) {
+                activeFgsMode = "LOCATION"
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
             } else {
+                activeFgsMode = "DATA_SYNC"
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             }
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsType)
         } else {
+            activeFgsMode = if (hasLocation) "LOCATION_LEGACY" else "LEGACY"
             startForeground(NOTIFICATION_ID, notification)
         }
 
@@ -104,6 +111,7 @@ class KeepAliveForegroundService : Service(), LocationListener {
     }
 
     override fun onDestroy() {
+        activeFgsMode = "STOPPED"
         stopActiveNotificationPolling()
         stopPassiveLocationKeepAlive()
         releaseWakeLock()

@@ -212,4 +212,19 @@ class GoogleMapsParserTest {
         assertEquals(ManeuverType.STRAIGHT, headTo.maneuver)
         assertEquals("TEXT", headTo.source)
     }
+
+    @Test
+    fun cleansChechSangBenPhaiAndDeVaoPrefixes() {
+        val chech = GoogleMapsParser.parse(
+            RawMapNotification("240 m · Chếch sang bên phải về hướng Tràng Tiền", "", "Đến nơi lúc 18:17")
+        )
+        assertEquals(ManeuverType.SLIGHT_RIGHT, chech.maneuver)
+        assertEquals("Tràng Tiền", chech.streetName)
+
+        val deVao = GoogleMapsParser.parse(
+            RawMapNotification("60 m · Rẽ trái để vào Đ. Trần Khánh Dư", "", "Đến nơi lúc 18:19")
+        )
+        assertEquals(ManeuverType.TURN_LEFT, deVao.maneuver)
+        assertEquals("Đ. Trần Khánh Dư", deVao.streetName)
+    }
 }
