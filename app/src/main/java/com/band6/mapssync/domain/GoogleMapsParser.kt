@@ -49,12 +49,12 @@ object GoogleMapsParser {
                 roundaboutExit = EXIT_REGEX.find(combinedAscii)?.groupValues?.getOrNull(1)?.toIntOrNull()
             }
 
-            combinedAscii.containsAny("chech sang phai", "chech phai", "giu ben phai", "di lan phai", "slight right", "keep right") -> {
+            combinedAscii.containsAny("chech sang ben phai", "chech sang phai", "chech phai", "giu ben phai", "di lan phai", "slight right", "keep right") -> {
                 maneuver = ManeuverType.SLIGHT_RIGHT
                 source = "TEXT"
             }
 
-            combinedAscii.containsAny("chech sang trai", "chech trai", "giu ben trai", "di lan trai", "slight left", "keep left") -> {
+            combinedAscii.containsAny("chech sang ben trai", "chech sang trai", "chech trai", "giu ben trai", "di lan trai", "slight left", "keep left") -> {
                 maneuver = ManeuverType.SLIGHT_LEFT
                 source = "TEXT"
             }
