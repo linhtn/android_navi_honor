@@ -68,30 +68,30 @@ jobs:
       - name: Build Signed Release APKs (:app & :gnav)
         run: |
           gradle :app:assembleRelease :gnav:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.20.apk
+          cp app/build/outputs/apk/release/app-release.apk Band6MapsSync-v1.0.21.apk
           cp gnav/build/outputs/apk/release/gnav-release.apk Band6GNav-v1.0.8.apk
-          ls -lh Band6MapsSync-v1.0.20.apk Band6GNav-v1.0.8.apk
+          ls -lh Band6MapsSync-v1.0.21.apk Band6GNav-v1.0.8.apk
 
       - name: Upload APK archive artifacts (backup)
         uses: actions/upload-artifact@v4
         with:
-          name: Band6-APKs-v1.0.20-gnav-v1.0.8
+          name: Band6-APKs-v1.0.21-gnav-v1.0.8
           path: |
-            Band6MapsSync-v1.0.20.apk
+            Band6MapsSync-v1.0.21.apk
             Band6GNav-v1.0.8.apk
           if-no-files-found: error
 
-      - name: Publish Band6 Maps Sync v1.0.20 via GitHub Release
+      - name: Publish Band6 Maps Sync v1.0.21 via GitHub Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.20 >/dev/null 2>&1; then
-            gh release upload v1.0.20 Band6MapsSync-v1.0.20.apk --clobber
+          if gh release view v1.0.21 >/dev/null 2>&1; then
+            gh release upload v1.0.21 Band6MapsSync-v1.0.21.apk --clobber
           else
-            gh release create v1.0.20 Band6MapsSync-v1.0.20.apk \
-              --title "Band6 Maps Sync v1.0.20 (Clean Street Names + FGS Telemetry)" \
-              --notes "Ghi thêm loc= và fgs= (LOCATION / DATA_SYNC) vào Debug Log để xác nhận chế độ chạy nền. Cắt sạch 'Chếch sang bên phải về hướng ...' và 'để vào ...' để tên đường gọn rõ trên Band 6."
+            gh release create v1.0.21 Band6MapsSync-v1.0.21.apk \
+              --title "Band6 Maps Sync v1.0.21 (Thorough FGS Location Fix + In-App Permission)" \
+              --notes "Sửa 5 lỗi gốc: (1) Thêm nút cấp quyền Vị trí nền ngay trong Checklist Dashboard; (2) Bật KeepAliveForegroundService ngay khi bấm Bật đồng bộ (lúc app đang mở, không bị Android 14–17 chặn); (3) Nâng location keep-alive từ PASSIVE sang FUSED/GPS tần suất thấp; (4) Chạy vòng poll 1.5s trên Dispatchers.IO kèm đếm polls=; (5) Ghi đầy đủ lỗi FgsErr= nếu hệ thống fallback thay vì nuốt lỗi im lặng."
           fi
 
       - name: Publish Band6 GNav v1.0.8 via GitHub Release

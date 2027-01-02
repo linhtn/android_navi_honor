@@ -95,6 +95,7 @@ private fun Band6MainApp(
     val listenerEnabled = remember(refreshTick) { PermissionHelper.isNotificationListenerEnabled(context) }
     val postNotifGranted = remember(refreshTick) { PermissionHelper.isPostNotificationsGranted(context) }
     val batteryIgnored = remember(refreshTick) { PermissionHelper.isIgnoringBatteryOptimizations(context) }
+    val locationGranted = remember(refreshTick) { PermissionHelper.isLocationGranted(context) }
 
     val postNotifLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -107,12 +108,31 @@ private fun Band6MainApp(
         }
     }
 
+    val locationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        onRefreshPermissions()
+        val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        scope.launch {
+            snackbarHostState.showSnackbar(
+                if (ok) "Đã cấp quyền Vị trí — bật chế độ chống đóng băng LOCATION!" else "Chưa cấp quyền Vị trí (sẽ dùng DATA_SYNC)"
+            )
+        }
+    }
+
     val requestPostNotifications: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             postNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             PermissionHelper.openAppNotificationSettings(context)
         }
+    }
+
+    val requestLocationPermission: () -> Unit = {
+        locationLauncher.launch(
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        )
     }
 
     val showMessage: (String) -> Unit = { msg ->
@@ -155,7 +175,9 @@ private fun Band6MainApp(
                     listenerEnabled = listenerEnabled,
                     postNotifGranted = postNotifGranted,
                     batteryIgnored = batteryIgnored,
+                    locationGranted = locationGranted,
                     onRequestPostNotifications = requestPostNotifications,
+                    onRequestLocationPermission = requestLocationPermission,
                     onShowMessage = showMessage
                 )
 

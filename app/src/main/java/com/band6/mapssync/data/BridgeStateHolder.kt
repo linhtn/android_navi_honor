@@ -72,6 +72,9 @@ object BridgeStateHolder {
                 nextThresholdMeters = throttleEngine.nextThresholdAfterLast(SettingsRepository.settings.value)
             )
         }
+        // Start KeepAliveForegroundService RIGHT NOW while app is in foreground so Android 14–17
+        // grants foreground exemption cleanly without ForegroundServiceStartNotAllowedException.
+        KeepAliveForegroundService.start(context)
         return true
     }
 
@@ -145,12 +148,17 @@ object BridgeStateHolder {
         val batteryOk = PermissionHelper.isIgnoringBatteryOptimizations(context)
         val locOk = PermissionHelper.isLocationGranted(context)
         val fgsMode = com.band6.mapssync.service.KeepAliveForegroundService.activeFgsMode
+        val polls = com.band6.mapssync.service.KeepAliveForegroundService.pollTickCount
+        val fgsErr = com.band6.mapssync.service.KeepAliveForegroundService.lastFgsError
 
         val sb = StringBuilder()
         sb.appendLine("=== BAND6 MAPS SYNC DEBUG LOG ===")
         sb.appendLine("Time: ${timeFormatter.format(Date())}")
         sb.appendLine("Pacing: ${settings.alertPacing.name} | Cooldown: ${settings.minCooldownSeconds}s | Style: ${settings.displayStyle.name}")
-        sb.appendLine("Perms: listener=$listenerOk, postNotif=$notifOk, batteryIgnored=$batteryOk, loc=$locOk, fgs=$fgsMode")
+        sb.appendLine("Perms: listener=$listenerOk, postNotif=$notifOk, batteryIgnored=$batteryOk, loc=$locOk, fgs=$fgsMode, polls=$polls")
+        if (!fgsErr.isNullOrBlank()) {
+            sb.appendLine("FgsErr: $fgsErr")
+        }
         sb.appendLine("Stats: pushed=${st.pushedCount}, filtered=${st.filteredCount}, logs=${st.logs.size}")
         sb.appendLine("---------------------------------")
         st.logs.reversed().forEach { entry ->

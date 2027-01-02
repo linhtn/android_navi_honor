@@ -79,7 +79,9 @@ fun DashboardScreen(
     listenerEnabled: Boolean,
     postNotifGranted: Boolean,
     batteryIgnored: Boolean,
+    locationGranted: Boolean,
     onRequestPostNotifications: () -> Unit,
+    onRequestLocationPermission: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val hasRequired = listenerEnabled && postNotifGranted
@@ -337,6 +339,13 @@ fun DashboardScreen(
                     granted = batteryIgnored,
                     required = false,
                     onClick = { PermissionHelper.openBatteryOptimizationSettings(context) }
+                )
+                PermissionRow(
+                    title = "Vị trí nền (chống đóng băng)",
+                    desc = "Giữ app chạy cấp LOCATION ngang Google Maps khi tắt màn hình",
+                    granted = locationGranted,
+                    required = false,
+                    onClick = onRequestLocationPermission
                 )
             }
         }
